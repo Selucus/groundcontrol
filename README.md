@@ -12,24 +12,38 @@ A personal manager for local dev servers. Ground Control finds your projects, ru
 
 ## Install
 
-Requirements: macOS or Linux, Node 22+, pnpm, and [Caddy](https://caddyserver.com) (setup offers `brew install caddy`).
+Needs macOS or Linux and Node 22+.
 
 ```sh
-pnpm install
-pnpm build
-node packages/cli/dist/index.js setup      # first-run wizard
+npm i -g groundcontrol                  # or: brew install selucus/tap/groundcontrol
+gctl setup
 ```
 
-The setup wizard:
+`gctl` is short for `groundcontrol`; both work.
 
-1. Links `groundcontrol`, its short alias `gctl`, and `groundcontrol-mcp` into a folder on your `PATH`. The examples below use `gctl`; `groundcontrol` is the same command.
-2. Writes `~/.config/groundcontrol/config.yaml` and an API token.
-3. Installs `groundcontrol-core` as a login service and starts it (and Caddy). No `sudo`: on macOS it's a LaunchAgent (`~/Library/LaunchAgents/dev.groundcontrol.core.plist`), on Linux a systemd user unit (`~/.config/systemd/user/groundcontrol.service`).
-4. If an install from when Ground Control was called Devdock is found, offers to migrate it first (see [Upgrading from Devdock](#upgrading-from-devdock)); a PM2-based one is moved out of PM2 too (see [Upgrading from the PM2 version](#upgrading-from-the-pm2-version)).
-5. Offers `gctl trust`, so browsers trust `https://*.localhost`.
-6. Scans for projects and opens the dashboard at **https://groundcontrol.localhost**. If Caddy isn't running, use http://127.0.0.1:7777.
+## Quick start
 
-Run `gctl doctor` any time to check health.
+`gctl setup` takes about a minute and is safe to run again (it fixes whatever is missing):
+
+1. Checks Node and [Caddy](https://caddyserver.com), the local HTTPS proxy. If Caddy is missing it offers `brew install caddy` on macOS, or downloads the official release into Ground Control's own folder (checksum-verified) elsewhere.
+2. Finds folders under your home that hold projects and lets you pick which to scan.
+3. Writes `~/.config/groundcontrol/config.yaml` and starts `groundcontrol-core` as a login service (a LaunchAgent on macOS, a systemd user unit on Linux; no `sudo`).
+4. Offers to trust its local HTTPS certificate, so `https://*.localhost` opens without warnings (macOS asks for your password once).
+5. Opens the dashboard at **https://groundcontrol.localhost**, where you tick the projects you want.
+
+Then:
+
+```sh
+gctl ls              # your projects, their ports and URLs
+gctl start blog      # start one; it keeps its port and https://blog.localhost
+gctl mcp-config      # connect Claude Code or another AI agent
+```
+
+Flags: `--yes` (accept defaults, no prompts), `--roots ~/code,~/work`, `--no-trust`, `--no-open`, `--no-service` (run core as a plain background process, not at login). Already ran an older Devdock install? Setup offers to migrate it (see [Upgrading from Devdock](#upgrading-from-devdock)).
+
+`gctl doctor` checks everything and prints the fix for each problem (`--json` for scripts; exit code 1 when something is broken). `gctl uninstall` stops everything and removes the service (`--purge` also deletes settings, history and the certificate); it never touches your project folders.
+
+From a source checkout instead: `pnpm install && pnpm build && node packages/cli/dist/index.js setup` (setup links the commands onto your `PATH`).
 
 ## Everyday use
 
@@ -253,10 +267,23 @@ It uses `pm2` from your `PATH` (or `npx --yes pm2`), notes which `dd:*` servers 
 
 ### Troubleshooting
 
-- **`gctl doctor`** checks the service, the API, Caddy, HTTPS trust and your scan roots.
-- **Core won't start:** `gctl core logs` (and `~/.local/state/groundcontrol/logs/core.out.log` for crash output). "another groundcontrol-core is already answering" means an old core still holds the API port: a Devdock one (run `gctl migrate-devdock`) or a PM2 one (`gctl migrate-pm2`).
+Start with **`gctl doctor`**: every ✗ or ! line ends with the command that fixes it.
+
+| Doctor says | What to do |
+|---|---|
+| Proxy on :8443 instead of :443 | Another app holds port 443 (often OrbStack or Docker Desktop; doctor names it). URLs then include the port (`https://blog.localhost:8443`). Quit that app and Ground Control moves back to :443 by itself within about 2 minutes. On Linux, binding 80/443 needs `sudo setcap cap_net_bind_service=+ep $(which caddy)`. |
+| HTTPS certificate not trusted | `gctl trust` (or **Trust certificate** in the dashboard). Firefox keeps its own list: restart it, or import the CA from `~/.config/groundcontrol/caddy/pki/authorities/local/root.crt`. |
+| … is in iCloud Drive / files are offloaded | macOS evicts files in iCloud-synced folders (Desktop, Documents), and reading one waits for a download, so starts get slow. In Finder, right-click the folder → **Keep Downloaded**, or move projects out of iCloud Drive. |
+| Caddy is not installed | `brew install caddy`, or re-run `gctl setup` to download it. Without Caddy, projects still run on `http://127.0.0.1:<port>`. |
+| No projects found in … / a project is missing | `gctl roots` lists folders under `~` that hold projects; `gctl roots add <dir>` scans another. A project needs a dev script (or a Python web app); `gctl add <path>` adds anything else. |
+| Core is not running | `gctl core start`; if it won't stay up, `gctl core logs`. |
+
+- **A project won't start:** `gctl logs <id> --errors` shows what went wrong, `gctl check <id>` whether it answers.
+- **Core won't start:** `gctl core logs` (and `~/.local/state/groundcontrol/logs/core.out.log` for crash output). "another groundcontrol-core is already answering" means an old core still holds the API port: a Devdock one (`gctl migrate-devdock`) or a PM2 one (`gctl migrate-pm2`).
 - **A dev server is still running after you stopped core:** that's by design. `gctl core stop --all` stops everything Ground Control started.
 - **macOS:** `launchctl print gui/$(id -u)/dev.groundcontrol.core` shows the LaunchAgent's state. **Linux:** `systemctl --user status groundcontrol`.
+
+See [docs/architecture.md](docs/architecture.md) for how the pieces fit together and [SECURITY.md](SECURITY.md) for the threat model.
 
 ## Development
 

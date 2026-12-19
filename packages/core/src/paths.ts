@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -42,6 +43,8 @@ export interface GroundControlPaths {
   /** Ground Control's process supervisor: process table and Caddy's logs. */
   supervisorDir: string;
   accessLogFile: string;
+  /** Where `gctl setup` puts a downloaded Caddy when none is installed (Linux, no Homebrew). */
+  caddyBin: string;
 }
 
 /**
@@ -81,5 +84,33 @@ function pathsFor(appId: string, configOverride: string | undefined, stateOverri
     corePidFile: path.join(stateDir, "core.pid"),
     supervisorDir: path.join(stateDir, "supervisor"),
     accessLogFile: path.join(stateDir, "access.log"),
+    caddyBin: path.join(stateDir, "bin", "caddy"),
   };
+}
+
+/**
+ * The Caddy binary core runs, and where it came from: `GROUNDCONTROL_CADDY` (an explicit
+ * path), then `caddy` on the user's PATH, then the copy `gctl setup` downloaded into
+ * `paths.caddyBin`.
+ */
+export function resolveCaddy(
+  paths: Pick<GroundControlPaths, "caddyBin">,
+  pathVar: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { path: string; source: "env" | "path" | "managed" } | null {
+  const exe = (p: string) => {
+    try {
+      fs.accessSync(p, fs.constants.X_OK);
+      return fs.statSync(p).isFile();
+    } catch {
+      return false;
+    }
+  };
+  if (env.GROUNDCONTROL_CADDY && exe(env.GROUNDCONTROL_CADDY)) return { path: env.GROUNDCONTROL_CADDY, source: "env" };
+  for (const dir of pathVar.split(":")) {
+    if (!dir) continue;
+    const p = path.join(dir, "caddy");
+    if (exe(p)) return { path: p, source: "path" };
+  }
+  return exe(paths.caddyBin) ? { path: paths.caddyBin, source: "managed" } : null;
 }

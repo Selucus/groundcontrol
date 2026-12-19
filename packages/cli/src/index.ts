@@ -9,6 +9,7 @@ import { migratePm2 } from "./migrate.js";
 import { migrateDevdock } from "./migrate-devdock.js";
 import { coreLogs, coreRestart, coreStart, coreStop, health, serviceStatus, serviceUninstall } from "./service.js";
 import { doctor, setup, trust, untrust } from "./setup.js";
+import { uninstall } from "./uninstall.js";
 import { bundled, openUrl, stableNode } from "./system.js";
 import { c, projectLine, stripAnsi, table } from "./ui.js";
 
@@ -1053,18 +1054,28 @@ program
 
 program
   .command("setup")
-  .description("first-run setup wizard")
-  .option("-y, --yes", "accept defaults without prompting")
-  .option("--roots <dirs>", "comma-separated folders to scan (skips the prompt)")
-  .action((o: { yes?: boolean; roots?: string }) => run(() => setup(o)));
+  .description("first-run setup wizard (safe to re-run: it fixes what's missing)")
+  .option("-y, --yes", "accept the defaults without prompting")
+  .option("--roots <dirs>", "comma-separated folders to scan (skips the folder picker)")
+  .option("--no-trust", "don't offer to trust the local HTTPS certificate")
+  .option("--no-open", "don't open the dashboard at the end")
+  .option("--no-service", "run core as a background process instead of a login service")
+  .action((o: { yes?: boolean; roots?: string; trust: boolean; open: boolean; service: boolean }) => run(() => setup(o)));
 program
   .command("doctor")
-  .description("check that everything is healthy")
-  .action(() =>
+  .description("check that everything is healthy; every problem comes with its fix (exit 1 if something is broken)")
+  .option("--json", "print JSON")
+  .action((o: { json?: boolean }) =>
     run(async () => {
-      if (!(await doctor())) process.exitCode = 1;
+      if (!(await doctor(o))) process.exitCode = 1;
     }),
   );
+program
+  .command("uninstall")
+  .description("stop everything Ground Control runs and remove its login service and command links (project folders are never touched)")
+  .option("--purge", "also untrust and delete the HTTPS certificate and delete config, history and logs")
+  .option("-y, --yes", "don't ask")
+  .action((o: { purge?: boolean; yes?: boolean }) => run(() => uninstall(o)));
 program.command("trust").description("trust the local CA so https://*.localhost loads without warnings (macOS asks for approval)").action(() => run(trust));
 program
   .command("untrust")

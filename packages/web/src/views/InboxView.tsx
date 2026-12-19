@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { ProjectView } from "@groundcontrol/shared";
 import { enableProject, hideProject, rescan, unhideProject } from "../actions";
 import { tildify, truncateMiddle } from "../lib/format";
@@ -10,6 +10,8 @@ import { PageHeader } from "./PageHeader";
 import { ScanFolders } from "../components/ScanFolders";
 
 const COLS = "grid-cols-[16px_minmax(150px,1fr)_minmax(160px,1.4fr)_minmax(150px,1.2fr)_64px_128px]";
+/** Without the Port and per-row action columns (the first-run view enables by checkbox). */
+const COLS_COMPACT = "grid-cols-[16px_minmax(190px,1.2fr)_minmax(150px,1fr)_minmax(150px,1.1fr)]";
 const CHECK = "h-3.5 w-3.5 accent-[var(--accent)]";
 
 /** The command Ground Control would run, as shown in the Runs column. */
@@ -32,8 +34,20 @@ export function commandWarning(cmd: string): { label: string; tip: string } | nu
   return null;
 }
 
+/** Enable projects a few at a time: fast, without flooding core with dozens of config writes at once. */
+export async function enableMany(list: ProjectView[]): Promise<number> {
+  let n = 0;
+  const queue = [...list];
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) if (await enableProject(p)) n++;
+    }),
+  );
+  return n;
+}
+
 /** Monorepo apps nested under their root; each root's apps follow it. */
-function nest(items: ProjectView[]): { p: ProjectView; depth: number }[] {
+export function nest(items: ProjectView[]): { p: ProjectView; depth: number }[] {
   const ids = new Set(items.map((p) => p.id));
   const kids = new Map<string, ProjectView[]>();
   const roots: ProjectView[] = [];
@@ -67,8 +81,6 @@ export function InboxView() {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const selectable = items.map(({ p }) => p);
   const selected = selectable.filter((p) => picked[p.id]);
-  const allPicked = selectable.length > 0 && selected.length === selectable.length;
-  const toggle = (id: string) => setPicked((x) => ({ ...x, [id]: !x[id] }));
 
   const run = async (id: string, fn: () => Promise<unknown>) => {
     setBusy((b) => ({ ...b, [id]: true }));
@@ -78,14 +90,7 @@ export function InboxView() {
 
   const enableAll = async (list: ProjectView[] = selectable) => {
     setAll(true);
-    let n = 0;
-    // A few at a time: fast, without flooding core with dozens of config writes at once.
-    const queue = [...list];
-    await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        for (let p = queue.shift(); p; p = queue.shift()) if (await enableProject(p)) n++;
-      }),
-    );
+    const n = await enableMany(list);
     setAll(false);
     setPicked({});
     setJustEnabled(n);
@@ -142,46 +147,31 @@ export function InboxView() {
           )}
         </div>
       ) : (
-        <div className="mx-4 mb-4 overflow-hidden rounded-lg border border-line bg-surface" role="table" aria-label="Discovered projects">
-          {selected.length > 0 && (
-            <div className="flex h-9 items-center gap-2 border-b border-line bg-accent-soft px-3 text-[12px]">
-              <span className="font-medium text-accent">{selected.length} selected</span>
-              <Button size="sm" variant="primary" disabled={all} onClick={() => void enableAll(selected)}>
-                {all && <Spinner />} Enable {selected.length}
-              </Button>
-              <Button size="sm" disabled={all} onClick={() => void hideSelected()}>
-                Hide {selected.length}
-              </Button>
-              <button className="ml-auto text-muted hover:text-fg" onClick={() => setPicked({})}>
-                Clear selection
-              </button>
-            </div>
-          )}
-          <div role="row" className={`grid h-7 ${COLS} items-center gap-4 border-b border-line px-3 text-[11px] font-medium tracking-wide text-faint uppercase`}>
-            <div role="columnheader" className="flex">
-              <input
-                type="checkbox"
-                aria-label="Select all"
-                className={CHECK}
-                checked={allPicked}
-                ref={(el) => {
-                  if (el) el.indeterminate = selected.length > 0 && !allPicked;
-                }}
-                onChange={() => setPicked(allPicked ? {} : Object.fromEntries(selectable.map((p) => [p.id, true])))}
-              />
-            </div>
-            <div role="columnheader">Project</div>
-            <div role="columnheader">Path</div>
-            <div role="columnheader">Runs</div>
-            <div role="columnheader">Port</div>
-            <div role="columnheader">
-              <span className="sr-only">Actions</span>
-            </div>
-          </div>
-          {items.map(({ p, depth }) => (
-            <InboxRow key={p.id} p={p} depth={depth} busy={!!busy[p.id] || all} run={run} picked={!!picked[p.id]} onPick={() => toggle(p.id)} />
-          ))}
-        </div>
+        <DiscoveredTable
+          className="mx-4 mb-4"
+          items={items}
+          picked={picked}
+          setPicked={setPicked}
+          busy={busy}
+          all={all}
+          run={run}
+          toolbar={
+            selected.length > 0 && (
+              <div className="flex h-9 items-center gap-2 border-b border-line bg-accent-soft px-3 text-[12px]">
+                <span className="font-medium text-accent">{selected.length} selected</span>
+                <Button size="sm" variant="primary" disabled={all} onClick={() => void enableAll(selected)}>
+                  {all && <Spinner />} Enable {selected.length}
+                </Button>
+                <Button size="sm" disabled={all} onClick={() => void hideSelected()}>
+                  Hide {selected.length}
+                </Button>
+                <button className="ml-auto text-muted hover:text-fg" onClick={() => setPicked({})}>
+                  Clear selection
+                </button>
+              </div>
+            )
+          }
+        />
       )}
 
       {hidden.length > 0 && (
@@ -220,7 +210,72 @@ export function InboxView() {
   );
 }
 
+/** The discovered-projects table with checkboxes, shared by the inbox and the first-run view. */
+export function DiscoveredTable({
+  items,
+  picked,
+  setPicked,
+  busy,
+  all,
+  run,
+  toolbar,
+  compact = false,
+  className = "",
+}: {
+  compact?: boolean;
+  items: { p: ProjectView; depth: number }[];
+  picked: Record<string, boolean>;
+  setPicked: (next: Record<string, boolean>) => void;
+  busy: Record<string, boolean>;
+  all: boolean;
+  run: (id: string, fn: () => Promise<unknown>) => Promise<void>;
+  toolbar?: ReactNode;
+  className?: string;
+}) {
+  const selectable = items.map(({ p }) => p);
+  const selectedCount = selectable.filter((p) => picked[p.id]).length;
+  const allPicked = selectable.length > 0 && selectedCount === selectable.length;
+  const cols = compact ? COLS_COMPACT : COLS;
+  return (
+    <div className={`overflow-x-auto rounded-lg border border-line bg-surface ${className}`}>
+      <div className={compact ? "min-w-[560px]" : "min-w-[720px]"} role="table" aria-label="Discovered projects">
+        {toolbar}
+        <div role="row" className={`sticky top-0 z-10 grid h-7 ${cols} items-center gap-4 border-b border-line bg-surface px-3 text-[11px] font-medium tracking-wide text-faint uppercase`}>
+          <div role="columnheader" className="flex">
+            <input
+              type="checkbox"
+              aria-label="Select all"
+              className={CHECK}
+              checked={allPicked}
+              ref={(el) => {
+                if (el) el.indeterminate = selectedCount > 0 && !allPicked;
+              }}
+              onChange={() => setPicked(allPicked ? Object.fromEntries(selectable.map((p) => [p.id, false])) : Object.fromEntries(selectable.map((p) => [p.id, true])))}
+            />
+          </div>
+          <div role="columnheader">Project</div>
+          <div role="columnheader">Path</div>
+          <div role="columnheader">Runs</div>
+          {!compact && (
+            <>
+              <div role="columnheader">Port</div>
+              <div role="columnheader">
+                <span className="sr-only">Actions</span>
+              </div>
+            </>
+          )}
+        </div>
+        {items.map(({ p, depth }) => (
+          <InboxRow key={p.id} cols={cols} compact={compact} p={p} depth={depth} busy={!!busy[p.id] || all} run={run} picked={!!picked[p.id]} onPick={() => setPicked({ ...picked, [p.id]: !picked[p.id] })} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function InboxRow({
+  cols,
+  compact,
   p,
   depth,
   busy,
@@ -228,6 +283,8 @@ function InboxRow({
   picked,
   onPick,
 }: {
+  cols: string;
+  compact: boolean;
   p: ProjectView;
   depth: number;
   busy: boolean;
@@ -238,17 +295,17 @@ function InboxRow({
   const script = p.script && p.scripts[p.script] ? p.script : Object.keys(p.scripts).find((s) => s === "dev" || s === "start");
   const warning = p.runnable ? commandWarning(runText(p)) : null;
   return (
-    <div role="row" className={`grid ${COLS} items-center gap-4 border-b border-line px-3 py-2 last:border-b-0 ${picked ? "bg-accent-soft/50" : !p.runnable ? "bg-sunken" : ""}`}>
+    <div role="row" className={`grid ${cols} items-center gap-4 border-b border-line px-3 py-2 last:border-b-0 ${picked ? "bg-accent-soft/50" : !p.runnable ? "bg-sunken" : ""}`}>
       <div className="flex">
         <input type="checkbox" aria-label={`Select ${p.name}`} className={CHECK} checked={picked} onChange={onPick} />
       </div>
-      <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: depth * 18 }}>
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden" style={{ paddingLeft: depth * 18 }}>
         {depth > 0 && (
           <span className="-ml-1 w-3 shrink-0 text-faint" aria-hidden>
             └
           </span>
         )}
-        <span className={`truncate font-medium ${p.runnable ? "" : "text-muted"}`}>{p.name}</span>
+        <span className={`min-w-[6ch] truncate font-medium ${p.runnable ? "" : "text-muted"}`}>{p.name}</span>
         {p.runnable ? <FrameworkMark framework={p.framework} /> : <span className="shrink-0 text-[11px] text-faint">monorepo</span>}
         {p.groups.map((g) => (
           <span key={g} className="shrink-0 text-[11px] text-faint">
@@ -280,6 +337,8 @@ function InboxRow({
           <span className="text-faint">{p.runnable ? "no dev script" : "group only"}</span>
         )}
       </div>
+      {!compact && (
+      <>
       <div className="num text-[12px] text-muted" title={p.assignedPort ? undefined : "A free port is picked when you enable it"}>
         {p.runnable ? (p.assignedPort ?? <span className="text-faint">auto</span>) : <span className="text-faint">—</span>}
       </div>
@@ -295,6 +354,8 @@ function InboxRow({
           Enable
         </Button>
       </div>
+      </>
+      )}
     </div>
   );
 }

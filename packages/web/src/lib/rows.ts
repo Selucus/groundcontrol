@@ -18,6 +18,14 @@ export function inMainList(p: ProjectView): boolean {
   return p.registryStatus === "enabled" || p.registryStatus === "missing";
 }
 
+/**
+ * First run: the store has loaded and nothing is enabled yet, so the Projects view shows the
+ * onboarding screen instead of an empty table.
+ */
+export function selectOnboarding(s: { loaded: boolean; projects: Record<string, ProjectView> }): boolean {
+  return s.loaded && !Object.values(s.projects).some((p) => inMainList(p) && p.runnable);
+}
+
 /** Crashed, unhealthy or blocked on a port: what the "Problems" chip shows. */
 export function isProblem(p: ProjectView): boolean {
   return p.status === "crashed" || p.status === "unhealthy" || (!!p.conflict && p.status !== "running");

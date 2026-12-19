@@ -3,6 +3,9 @@
 exports[`Caddy config > matches the snapshot 1`] = `
 {
   "admin": {
+    "config": {
+      "persist": false,
+    },
     "enforce_origin": true,
     "listen": "localhost:2019",
     "origins": [

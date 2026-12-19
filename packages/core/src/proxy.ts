@@ -167,7 +167,8 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
 
   return {
     // enforce_origin: web pages can't drive the admin API with no-cors requests (§15).
-    admin: { listen: CADDY_ADMIN, origins: [CADDY_ADMIN, CADDY_ADMIN.replace(/^localhost:/, "127.0.0.1:")], enforce_origin: true },
+    // persist: false: core pushes the whole config on every start, so Caddy needs no autosave.json (in ~/Library or ~/.config).
+    admin: { listen: CADDY_ADMIN, origins: [CADDY_ADMIN, CADDY_ADMIN.replace(/^localhost:/, "127.0.0.1:")], enforce_origin: true, config: { persist: false } },
     storage: { module: "file_system", root: i.dataDir },
     logging: {
       logs: {
@@ -265,7 +266,7 @@ export class ProxyManager {
     this.#caddyPath = caddyPath;
     this.#userPath = userPath;
     if (!caddyPath) {
-      this.#status = { ...this.#status, ok: false, error: "Caddy is not installed (brew install caddy)" };
+      this.#status = { ...this.#status, ok: false, error: "Caddy is not installed: run `gctl setup` (or brew install caddy)" };
       return;
     }
     fs.mkdirSync(path.dirname(this.configFile), { recursive: true });

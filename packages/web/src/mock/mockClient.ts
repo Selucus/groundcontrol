@@ -244,11 +244,17 @@ class MockSocket implements SocketLike {
   }
 }
 
+/** `?mock=fresh` or `?mock=1&empty=1`: a first run, with nothing enabled yet. */
+function firstRun(): boolean {
+  const q = new URLSearchParams(window.location.search);
+  return q.get("mock") === "fresh" || (q.has("empty") && q.get("empty") !== "0");
+}
+
 export class MockClient implements Api {
   readonly sockets = new Set<MockSocket>();
   /** `?mock=fresh` starts like a first run: everything discovered, nothing enabled. */
   #projects = new Map<string, ProjectView>(
-    (new URLSearchParams(window.location.search).get("mock") === "fresh"
+    (firstRun()
       ? seedProjects()
           .filter((p) => p.registryStatus !== "missing")
           .map((p) => mk({ ...p, registryStatus: p.registryStatus === "hidden" ? "hidden" : "discovered", status: "stopped", assignedPort: null, url: null, error: null, conflict: null, warnings: [], restartPending: false, idle: false, memWarning: false, hostBlocked: false, portDrift: false, ports: [], primaryPort: null, needsInstall: false }))
@@ -415,12 +421,14 @@ export class MockClient implements Api {
       supervisor: { ok: true },
       caddy: { ok: true, httpPort: 8190, httpsPort: 8443 },
       https: { enabled: true, trusted: this.#trusted },
-      config: { ok: false, errors: [{ message: 'projects.storefront.port: port 4104 is also pinned by "docs"', line: 42 }] },
-      scanRoots: [
-        { path: "~/projects", exists: true },
-        { path: "~/work", exists: false },
-      ],
-      activeProfile: this.#activeProfile,
+      config: firstRun() ? { ok: true, errors: [] } : { ok: false, errors: [{ message: 'projects.storefront.port: port 4104 is also pinned by "docs"', line: 42 }] },
+      scanRoots: firstRun()
+        ? [{ path: "~/projects", exists: true }]
+        : [
+            { path: "~/projects", exists: true },
+            { path: "~/work", exists: false },
+          ],
+      activeProfile: firstRun() ? null : this.#activeProfile,
       idleThresholdHours: 24,
       dashboardUrl: "https://groundcontrol.localhost",
       rssBytes: 74 * MB,
@@ -856,7 +864,7 @@ export class MockClient implements Api {
     return { added: [], missing: ["notes"] };
   };
 
-  #roots = ["~/code"];
+  #roots = firstRun() ? ["~/projects"] : ["~/code"];
   #suggested = [{ path: "~/Documents/side-projects", projects: 6, examples: ["garden-planner", "recipes", "f1-hub", "portfolio"] }];
   scanRoots = async () => {
     await sleep(120);

@@ -29,7 +29,7 @@ Ground Control is a **control plane** for local dev servers. One long-running da
 |---|---|---|
 | **groundcontrol-core** (`packages/core/src/daemon.ts`) | `gctl setup` installs it as a **LaunchAgent** (macOS) or a **systemd user unit** (Linux) | always on; restarts on crash and at login |
 | **Dev servers** | core, through Ground Control's built-in supervisor | **detached** from core: they survive core restarts and crashes. When core starts, it re-adopts the processes that are already running and reconciles them with the registry |
-| **Caddy** | core, through the same supervisor | boots with only its admin API, then core pushes the full config. Caddy is a separately installed binary (`brew install caddy`, or the official packages) and is not bundled |
+| **Caddy** | core, through the same supervisor | boots with only its admin API, then core pushes the full config. Caddy is a separate binary and is not bundled: core uses `GROUNDCONTROL_CADDY`, else `caddy` on PATH (`brew install caddy`, the official packages), else the release `gctl setup` downloads (SHA-512-verified) to `~/.local/state/groundcontrol/bin/caddy` |
 | **CLI** (`groundcontrol`), **MCP server** (`groundcontrol-mcp`) | you / your AI agent | short-lived (MCP: per agent session); HTTP clients only |
 | **Dashboard** | served by core (`/`), also via `https://groundcontrol.localhost` | browser tab; REST + one WebSocket |
 | **Tray app** | you (optionally at login) | reads the token file, talks to core over HTTP + WebSocket |
@@ -75,3 +75,4 @@ These locations honour `XDG_CONFIG_HOME` / `XDG_STATE_HOME`. `GROUNDCONTROL_CONF
 | `@groundcontrol/mcp` | `groundcontrol-mcp` stdio MCP server | core (light), shared, MCP SDK |
 | `@groundcontrol/web` | React dashboard, built to static files that core serves | shared |
 | `@groundcontrol/tray` | Tauri v2 menu-bar app (Rust) | talks to core over HTTP only |
+| `groundcontrol` | the published npm package: cli, core and mcp bundled into one `dist/` (plus the dashboard in `dist/web`); see [releasing.md](releasing.md) | better-sqlite3 (everything else is bundled) |

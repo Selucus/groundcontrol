@@ -3,32 +3,33 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createInterface } from "node:readline/promises";
-import { connectInfo, ensureToken, expandHome, legacyPaths, parseConfig, resolvePaths } from "@groundcontrol/core/light";
-import { GroundControlClient } from "@groundcontrol/shared";
+import {
+  applyScanRoots,
+  connectInfo,
+  ensureToken,
+  expandHome,
+  legacyPaths,
+  packageVersion,
+  parseConfig,
+  privateInstance,
+  resolvePaths,
+  suggestScanRoots,
+  type GroundControlPaths,
+} from "@groundcontrol/core/light";
+import { GroundControlClient, type HealthInfo } from "@groundcontrol/shared";
+import { caddyVersion, downloadCaddy, findCaddy } from "./caddy.js";
+import { formatCheck, proxyCheck } from "./doctor.js";
 import { migratePm2, pm2EraDetected, pm2Home } from "./migrate.js";
-import { devdockEraDetected, findLegacyInstall, migrateDevdock } from "./migrate-devdock.js";
-import { coreStart, health as probeHealth, serviceStatus, waitHealthy } from "./service.js";
-import { bundled, openUrl, stableNode, suggestRoots, version, which } from "./system.js";
+import { devdockEraDetected, migrateDevdock } from "./migrate-devdock.js";
+import { ask as prompt, confirm, interactive, multiSelect, spin } from "./prompt.js";
+import { coreStart, health as probeHealth, serviceStatus } from "./service.js";
+import { bundled, openUrl, which } from "./system.js";
 import { c } from "./ui.js";
 
 const ok = (s: string) => console.log(`${c.green("✓")} ${s}`);
 const warn = (s: string) => console.log(`${c.yellow("!")} ${s}`);
 const bad = (s: string) => console.log(`${c.red("✗")} ${s}`);
 const step = (s: string) => console.log(`\n${c.bold(s)}`);
-
-async function ask(q: string, def: string, yes: boolean): Promise<string> {
-  if (yes || !process.stdin.isTTY) return def;
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const a = (await rl.question(`${q} ${c.dim(`[${def}]`)} `)).trim();
-  rl.close();
-  return a || def;
-}
-
-async function confirm(q: string, def: boolean, yes: boolean): Promise<boolean> {
-  const a = await ask(`${q} (${def ? "Y/n" : "y/N"})`, def ? "y" : "n", yes);
-  return /^y/i.test(a);
-}
 
 export function configTemplate(roots: string[]): string {
   const home = os.homedir();
@@ -68,109 +69,263 @@ profiles: {}
 `;
 }
 
-export async function setup(opts: { yes?: boolean; roots?: string }): Promise<void> {
+export interface SetupOptions {
+  /** Accept every default without prompting. */
+  yes?: boolean;
+  /** Comma-separated folders to scan (skips the folder picker; added to an existing config). */
+  roots?: string;
+  /** false: don't offer to trust the HTTPS certificate (--no-trust). */
+  trust?: boolean;
+  /** false: don't open the dashboard at the end (--no-open). */
+  open?: boolean;
+  /** false: run core as a plain background process, not a login service (--no-service). */
+  service?: boolean;
+}
+
+const tilde = (p: string) => {
+  const home = os.homedir();
+  return p === home ? "~" : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
+};
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/**
+ * The first-run wizard. Safe to re-run: every step checks what is already there and only
+ * fixes what is missing or broken (config is kept, the service is updated in place).
+ */
+export async function setup(opts: SetupOptions): Promise<void> {
   const yes = Boolean(opts.yes);
+  const ask = (q: string, def: boolean) => (yes ? Promise.resolve(def) : confirm(q, def));
   const paths = resolvePaths();
-  console.log(c.bold("Ground Control setup\n"));
+  console.log(`${c.bold("Ground Control setup")} ${c.dim(`v${packageVersion(import.meta.url)}`)}\n`);
 
-  step("1. Requirements");
+  // 1. Requirements
   const major = Number(process.versions.node.split(".")[0]);
-  if (major < 22) throw new Error(`Node 22+ is required (found ${process.version})`);
-  ok(`Node ${process.version}`);
-  let caddy = which("caddy");
-  if (!caddy) {
-    if (process.platform === "darwin" && which("brew") && (await confirm("Caddy is not installed. Install it with Homebrew?", true, yes))) {
-      spawnSync("brew", ["install", "caddy"], { stdio: "inherit" });
-      caddy = which("caddy");
-    } else {
-      warn("Caddy is not installed. Nice URLs need it:");
-      console.log(process.platform === "darwin" ? "    brew install caddy" : "    sudo apt install caddy   (or see https://caddyserver.com/docs/install)");
-    }
+  if (major < 22) {
+    bad(`Node ${process.version} is too old ${c.dim("→")} ${c.cyan("install Node 22 or newer (https://nodejs.org)")}`);
+    process.exitCode = 1;
+    return;
   }
-  if (caddy) ok(`Caddy ${version(caddy, ["version"])?.split(" ")[0] ?? ""}`);
+  ok(`Node ${process.version}`);
+  let caddy = findCaddy(paths);
+  if (!caddy) caddy = await installCaddy(paths, ask);
+  if (caddy) ok(`Caddy ${caddyVersion(caddy.path) ?? ""} ${c.dim(`(${tilde(caddy.path)})`)}`);
 
-  step("2. Command-line tools");
+  // 2. Commands on PATH (source checkouts only; npm/Homebrew link them themselves)
   linkBins();
 
   if (devdockEraDetected()) {
     step("Devdock install found");
     console.log(`This machine has an install from when Ground Control was called Devdock (${legacyPaths().configDir}).`);
-    if (await confirm("Move it to Ground Control now? (keeps projects, ports, settings, history and the trusted HTTPS certificate)", true, yes)) {
+    if (await ask("Move it to Ground Control now? (keeps projects, ports, settings, history and the trusted HTTPS certificate)", true)) {
       if (pm2EraDetected()) await migratePm2({ startCore: true });
       else await migrateDevdock();
     } else {
-      bad("skipped: the Devdock core still holds the API port. Run `groundcontrol migrate-devdock` when ready.");
+      bad(`skipped: the Devdock core still holds the API port ${c.dim("→")} ${c.cyan("gctl migrate-devdock")}`);
       return;
     }
   }
 
-  step("3. Configuration");
+  // 3. Scan folders + config
   fs.mkdirSync(paths.configDir, { recursive: true, mode: 0o700 });
   if (fs.existsSync(paths.configFile)) {
-    const r = parseConfig(fs.readFileSync(paths.configFile, "utf8"));
-    if (r.ok) ok(`Using existing ${paths.configFile}`);
-    else warn(`${paths.configFile} has errors: ${r.errors.map((e) => `line ${e.line ?? "?"}: ${e.message}`).join("; ")}`);
+    const text = fs.readFileSync(paths.configFile, "utf8");
+    const r = parseConfig(text);
+    if (!r.ok) {
+      const e = r.errors[0]!;
+      warn(`Config has errors ${c.dim("→")} ${c.cyan(`edit ${tilde(paths.configFile)}${e.line ? ` line ${e.line}` : ""}: ${e.message}`)}`);
+    } else {
+      let roots = r.config.settings.scanRoots;
+      if (opts.roots) {
+        const add = parseRootList(opts.roots).map(tilde).filter((x) => !roots.some((y) => expandHome(y) === expandHome(x)));
+        if (add.length) {
+          const next = applyScanRoots(text, [...roots, ...add]);
+          if (next.ok) {
+            fs.writeFileSync(paths.configFile, next.text);
+            roots = next.config.settings.scanRoots;
+          }
+        }
+      }
+      ok(`Config ${c.dim(`(${tilde(paths.configFile)}, kept)`)}: scanning ${roots.map((x) => tilde(expandHome(x))).join(", ") || c.yellow("nothing")}`);
+    }
   } else {
-    const suggestions = await suggestRoots();
-    const def = suggestions.length ? suggestions.join(",") : path.join(os.homedir(), "projects");
-    const answer = opts.roots ?? (await ask("Folders to scan for projects (comma-separated):", def, yes));
-    const roots = answer.split(",").map((s) => expandHome(s.trim())).filter(Boolean);
-    for (const r of roots) if (!fs.existsSync(r)) warn(`${r} doesn't exist yet`);
-    fs.writeFileSync(paths.configFile, configTemplate(roots));
-    ok(`Wrote ${paths.configFile}`);
+    const picked = await chooseRoots(opts.roots, yes);
+    for (const r of picked) if (!fs.existsSync(r.path)) warn(`${tilde(r.path)} doesn't exist yet; create it or ${c.cyan("gctl roots rm")} it`);
+    fs.writeFileSync(paths.configFile, configTemplate(picked.map((r) => r.path)), { mode: 0o600 });
+    ok(`Scanning ${picked.map((r) => `${tilde(r.path)}${r.projects ? c.dim(` (${r.projects})`) : ""}`).join(", ")} ${c.dim(`→ ${tilde(paths.configFile)}`)}`);
   }
   ensureToken(paths.tokenFile);
-  ok(`API token at ${paths.tokenFile} (mode 600)`);
 
-  step("4. Background service");
+  // 4. Background service
   if (pm2EraDetected()) {
     console.log(`An earlier build (then called Devdock) runs under PM2 (${pm2Home()}). Ground Control supervises its own processes.`);
-    if (await confirm("Move it out of PM2 now? (other PM2 processes are left alone)", true, yes)) {
-      await migratePm2();
-    } else {
-      bad("skipped: the PM2-era core still holds the API port. Run `gctl migrate-pm2` when ready.");
+    if (await ask("Move it out of PM2 now? (other PM2 processes are left alone)", true)) await migratePm2();
+    else {
+      bad(`skipped: the PM2-era core still holds the API port ${c.dim("→")} ${c.cyan("gctl migrate-pm2")}`);
       return;
     }
   }
-  const health = await coreStart();
-  const svc = serviceStatus();
-  if (svc.mode === "pidfile") ok(`groundcontrol-core started in the background (pidfile ${svc.file}; not started at login)`);
-  else ok(`groundcontrol-core installed as a login service (${svc.mode}: ${svc.file})`);
-  if (!health) {
-    bad("core didn't come up within 30s. Check `gctl core logs`.");
+  if (opts.service === false) process.env.GROUNDCONTROL_SERVICE = "pidfile";
+  let health: HealthInfo | null;
+  try {
+    health = await spin("Starting Ground Control core…", coreStart());
+  } catch (err) {
+    bad(`Core didn't start: ${(err as Error).message}`);
+    process.exitCode = 1;
     return;
   }
-  ok(`core is running (pid ${health.pid})`);
-  if (health.caddy.ok) ok(`Caddy proxy is running${health.caddy.error ? ` (${health.caddy.error})` : ""}`);
-  else warn(`Caddy: ${health.caddy.error ?? "not running"}`);
-  ok("dev server logs rotate at 10MB (Ground Control does it itself)");
+  if (!health) {
+    const tail = readTail(paths.coreOutFile, 40).join("\n");
+    const busy = /EADDRINUSE[\s\S]*?port: (\d+)/.exec(tail)?.[1];
+    if (busy) {
+      bad(`Core couldn't listen on port ${busy}: another program uses it ${c.dim("→")} ${c.cyan(`lsof -nP -iTCP:${busy} -sTCP:LISTEN`)} shows which; or set ${c.cyan("settings.apiPort")} in ${tilde(paths.configFile)}`);
+      process.exitCode = 1;
+      return;
+    }
+    bad("Core didn't answer within 30 seconds.");
+    const last = tail.split("\n").slice(-4);
+    if (tail) console.log(c.dim(last.map((l) => `    ${l}`).join("\n")));
+    console.log(`  Next: ${c.cyan("gctl core logs")} shows why, then re-run ${c.cyan("gctl setup")} (it picks up where it stopped) or ${c.cyan("gctl doctor")}.`);
+    process.exitCode = 1;
+    return;
+  }
+  const svc = serviceStatus();
+  ok(
+    svc.mode === "pidfile"
+      ? `Core running ${c.dim(`(pid ${health.pid}; a background process, not started at login: run gctl core start after a reboot)`)}`
+      : `Core running as a login service ${c.dim(`(${svc.mode}, pid ${health.pid}; starts at login)`)}`,
+  );
 
-  step("5. Start on login");
-  if (svc.atLogin) ok(`starts at login (no sudo needed); dev servers that were running come back with it`);
-  else warn("not started at login in this mode; run `gctl core start` after a reboot");
+  // 5. Proxy: core pushes Caddy's config right after it answers, so give it a moment.
+  if (caddy) health = await spin("Starting the HTTPS proxy…", waitProxy(health, 15_000));
+  const proxyLine = proxyCheck(health, caddy?.path ?? null);
+  const pp = health.caddy.httpsPort ?? health.caddy.httpPort;
+  const shownPort = pp && pp !== (health.caddy.httpsPort ? 443 : 80) ? `:${pp}` : "";
+  if (proxyLine.status === "ok") ok(`Proxy serving ${health.caddy.httpsPort ? "https" : "http"}://<project>.localhost${shownPort}`);
+  else if (caddy) console.log(formatCheck(proxyLine));
+  else warn(`No Caddy, so projects only answer on http://127.0.0.1:<port> ${c.dim("→")} ${c.cyan(process.platform === "darwin" ? "brew install caddy" : "re-run gctl setup")}`);
 
-  step("6. HTTPS");
-  if (health.https.enabled && health.https.trusted === false) {
-    console.log("Browsers need Caddy's local CA to trust https://*.localhost.");
-    if (!yes && process.stdin.isTTY && (await confirm("Trust it now? (asks for your password)", true, false))) await trust();
-    else console.log(`  Run ${c.cyan("gctl trust")} later, or set ${c.cyan("https: false")} in config.yaml.`);
-  } else if (health.https.trusted) ok("local CA trusted");
+  // 6. HTTPS trust
+  if (health.https.enabled && health.caddy.ok) {
+    if (health.https.trusted) ok("HTTPS certificate trusted");
+    else if (opts.trust !== false && !yes && interactive()) {
+      console.log(c.dim("  Browsers only open https://*.localhost without warnings once they trust Ground Control's local certificate."));
+      if (await confirm(process.platform === "darwin" ? "Trust it now? (macOS asks for your password once)" : "Trust it now? (needs sudo)", true)) await trust();
+      else warn(`HTTPS not trusted yet ${c.dim("→")} ${c.cyan("gctl trust")}`);
+    } else warn(`HTTPS not trusted yet, so browsers will warn ${c.dim("→")} ${c.cyan("gctl trust")}`);
+  }
 
-  step("7. Projects");
-  const client = new GroundControlClient({ baseUrl: connectInfo().baseUrl, token: connectInfo().token!, source: "cli" });
-  const scan = await client.scan();
+  // 7. Projects
+  const info = connectInfo();
+  const client = new GroundControlClient({ baseUrl: info.baseUrl, token: info.token!, source: "cli" });
+  await client.scan().catch(() => null);
   const { projects } = await client.projects();
-  ok(`${projects.length} projects found${scan.added.length ? ` (${scan.added.length} new)` : ""}. Enable them from the dashboard inbox.`);
+  const runnable = projects.filter((p) => p.runnable && p.registryStatus !== "missing" && p.registryStatus !== "hidden");
+  const enabled = runnable.filter((p) => p.registryStatus === "enabled").length;
+  if (runnable.length === 0) warn(`No projects found yet ${c.dim("→")} ${c.cyan("gctl roots")} ${c.dim("lists folders under ~ that hold projects")}`);
+  else ok(`Found ${plural(runnable.length, "project")}${enabled ? ` (${enabled} enabled)` : ""}${enabled < runnable.length ? c.dim(": choose which to enable in the dashboard") : ""}`);
 
-  const h2 = (await waitHealthy(5000)) ?? health;
-  console.log(`\n${c.bold("Done.")} Dashboard: ${c.blue(h2.dashboardUrl)}`);
-  console.log(`MCP for agents: add ${c.cyan(`{"command": "${stableNode()}", "args": ["${bundled().mcp}"]}`)} or run ${c.cyan("gctl mcp-config")}.`);
-  if (!yes) openUrl(h2.dashboardUrl);
+  // Summary
+  const url = health.caddy.ok ? health.dashboardUrl : info.baseUrl;
+  console.log(`\n${c.bold("Dashboard")}  ${c.blue(url)}`);
+  console.log(`${c.bold("Try next")}   ${c.cyan("gctl ls")}            ${c.dim("list projects, their ports and URLs")}`);
+  console.log(`           ${c.cyan("gctl start <id>")}    ${c.dim("start one; it keeps its port and URL")}`);
+  console.log(`           ${c.cyan("gctl mcp-config")}    ${c.dim("connect Claude Code or another AI agent")}`);
+  if (opts.open !== false && interactive() && (await ask("Open the dashboard now?", true))) openUrl(url);
+}
+
+/** Install Caddy: Homebrew on macOS, otherwise the official release binary (checksum-verified). */
+async function installCaddy(paths: GroundControlPaths, ask: (q: string, def: boolean) => Promise<boolean>): Promise<ReturnType<typeof findCaddy>> {
+  const why = "Caddy (the local HTTPS proxy behind https://<project>.localhost) isn't installed.";
+  if (process.platform === "darwin" && which("brew")) {
+    console.log(c.dim(`  ${why}`));
+    if (await ask("Install it with Homebrew (brew install caddy)?", true)) {
+      spawnSync("brew", ["install", "caddy"], { stdio: "inherit" });
+      const found = findCaddy(paths);
+      if (found) return found;
+      bad(`brew install caddy failed ${c.dim("→")} ${c.cyan("run it yourself, then gctl setup")}`);
+      return null;
+    }
+  } else {
+    console.log(c.dim(`  ${why}`));
+    if (await ask(`Download the official Caddy release into ${tilde(paths.caddyBin)}? (checksum-verified)`, true)) {
+      try {
+        const r = await spin("Downloading Caddy…", downloadCaddy({ dest: paths.caddyBin }));
+        return { path: r.path, source: "managed" as const };
+      } catch (err) {
+        bad(`Couldn't download Caddy: ${(err as Error).message} ${c.dim("→")} ${c.cyan("install it from https://caddyserver.com/docs/install, then gctl setup")}`);
+        return null;
+      }
+    }
+  }
+  warn(`Skipped Caddy: projects only get http://127.0.0.1:<port> URLs ${c.dim("→")} ${c.cyan(process.platform === "darwin" ? "brew install caddy" : "gctl setup")}`);
+  return null;
+}
+
+function parseRootList(s: string): string[] {
+  return s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => path.resolve(expandHome(x)));
+}
+
+/** Pick scan folders: --roots, else the folders under ~ that hold projects (checkbox list on a TTY). */
+async function chooseRoots(rootsOpt: string | undefined, yes: boolean): Promise<{ path: string; projects: number }[]> {
+  if (rootsOpt) return parseRootList(rootsOpt).map((p) => ({ path: p, projects: 0 }));
+  const found = await spin("Looking for folders that hold projects…", suggestScanRoots([], { budgetMs: 5000 }));
+  const fallback = path.join(os.homedir(), "projects");
+  if (found.length === 0) {
+    const answer = yes ? fallback : await prompt("No project folders found under ~. Folder to scan for projects:", tilde(fallback));
+    return parseRootList(answer).map((p) => ({ path: p, projects: 0 }));
+  }
+  const shown = found.slice(0, 12);
+  if (yes || !interactive()) {
+    if (!yes) console.log(c.dim("  Not a terminal: scanning the suggested folders (pass --roots to choose)."));
+    return shown.map((s) => ({ path: s.path, projects: s.projects }));
+  }
+  const choices = [
+    ...shown.map((s) => ({
+      label: tilde(s.path),
+      hint: `${plural(s.projects, "project")}: ${s.examples.join(", ")}${s.projects > s.examples.length ? ", …" : ""}`,
+      checked: true,
+    })),
+    { label: "Another folder…", checked: false },
+  ];
+  const idx = await multiSelect("Which folders should Ground Control scan for projects?", choices);
+  const out = idx.filter((i) => i < shown.length).map((i) => ({ path: shown[i]!.path, projects: shown[i]!.projects }));
+  if (idx.includes(shown.length)) {
+    const extra = await prompt("Other folders (comma-separated):", "");
+    for (const p of parseRootList(extra)) if (!out.some((o) => o.path === p)) out.push({ path: p, projects: 0 });
+  }
+  if (out.length === 0) {
+    warn(`No folders picked; scanning ${tilde(fallback)} ${c.dim("(change it later with gctl roots add/rm)")}`);
+    return [{ path: fallback, projects: 0 }];
+  }
+  return out;
+}
+
+/** Wait (up to `ms`) for core to report Caddy up, or a settled error. */
+async function waitProxy(first: HealthInfo, ms: number): Promise<HealthInfo> {
+  let h = first;
+  const deadline = Date.now() + ms;
+  while (!h.caddy.ok && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 500));
+    h = (await probeHealth(2000)) ?? h;
+  }
+  return h;
+}
+
+function readTail(file: string, n: number): string[] {
+  try {
+    return fs.readFileSync(file, "utf8").trimEnd().split("\n").slice(-n);
+  } catch {
+    return [];
+  }
 }
 
 /** The checkout this CLI runs from (links into it are ours to replace or remove). */
 function repoRoot(): string {
-  return path.resolve(path.dirname(bundled().mcp), "../../..");
+  return bundled().root;
 }
 
 /**
@@ -179,8 +334,11 @@ function repoRoot(): string {
  * point into this checkout.
  */
 export function linkBins(): void {
-  const { mcp } = bundled();
-  const cli = path.resolve(path.dirname(mcp), "../../cli/dist/index.js");
+  const { mcp, cli, packaged } = bundled();
+  // npm/pnpm/Homebrew already linked the bins; never replace them with links of our own.
+  if (packaged) return;
+  // A private instance (sandbox, tests) shares the user's global commands: leave them alone.
+  if (privateInstance()) return;
   const pathDirs = (process.env.PATH ?? "").split(":");
   const candidates = ["/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local/bin"), path.join(os.homedir(), "bin")];
   const target = candidates.find((d) => {
@@ -192,9 +350,10 @@ export function linkBins(): void {
     }
   });
   if (!target) {
-    warn(`No writable folder on PATH; add aliases instead: alias groundcontrol="node ${cli}" gctl="node ${cli}"`);
+    warn(`No writable folder on PATH for the commands ${c.dim("→")} ${c.cyan(`alias gctl="node ${cli}"`)}`);
     return;
   }
+  const linked: string[] = [];
   for (const [name, file] of [["groundcontrol", cli], ["gctl", cli], ["groundcontrol-mcp", mcp]] as const) {
     const link = path.join(target, name);
     try {
@@ -204,13 +363,18 @@ export function linkBins(): void {
         warn(`${link} exists and isn't a symlink; leaving it alone`);
         continue;
       }
+      if (existing && path.resolve(target, fs.readlinkSync(link)) === file) {
+        linked.push(name);
+        continue;
+      }
       if (existing) fs.unlinkSync(link);
       fs.symlinkSync(file, link);
-      ok(`${name} → ${link}`);
+      linked.push(name);
     } catch (err) {
       warn(`could not link ${name}: ${(err as Error).message}`);
     }
   }
+  if (linked.length) ok(`Commands ${linked.join(", ")} ${c.dim(`in ${target}`)}`);
   removeLegacyLinks([...new Set([target, ...candidates.filter((d) => pathDirs.includes(d))])]);
 }
 
@@ -247,7 +411,7 @@ export async function trust(): Promise<void> {
     else bad("not trusted (approval cancelled or failed)");
     return;
   }
-  const caddy = which("caddy");
+  const caddy = findCaddy()?.path ?? null;
   if (!caddy) throw new Error("Caddy is not installed");
   const admin = process.env.GROUNDCONTROL_CADDY_ADMIN ?? "localhost:2019";
   console.log(`Running ${c.cyan("caddy trust")} (installs Ground Control's local CA into the system trust store; needs sudo)…`);
@@ -260,7 +424,7 @@ export async function trust(): Promise<void> {
  * Undo `trust`: remove Ground Control's local CA from the trust store, and with
  * `deleteCa` also delete the CA itself (a new one is made on the next start).
  */
-export async function untrust(opts: { deleteCa?: boolean } = {}): Promise<void> {
+export async function untrust(opts: { deleteCa?: boolean; quiet?: boolean } = {}): Promise<void> {
   const authority = path.join(resolvePaths().caddyDataDir, "pki", "authorities", "local");
   const root = path.join(authority, "root.crt");
   if (!fs.existsSync(root)) {
@@ -271,15 +435,18 @@ export async function untrust(opts: { deleteCa?: boolean } = {}): Promise<void> 
     // Match by SHA-1 so only this exact certificate is removed, never another "Caddy Local Authority".
     const sha1 = new crypto.X509Certificate(fs.readFileSync(root)).fingerprint.replace(/:/g, "");
     const keychain = path.join(os.homedir(), "Library", "Keychains", "login.keychain-db");
-    const r = spawnSync("security", ["delete-certificate", "-Z", sha1, keychain], { encoding: "utf8" });
-    if (r.status === 0) ok("removed Ground Control's local CA from your login keychain");
-    else if (/could not be found|unable to find/i.test(`${r.stdout}${r.stderr}`)) ok("the local CA wasn't in your login keychain");
-    else bad(`could not remove it: ${(r.stderr || r.stdout).trim()}`);
+    const listed = spawnSync("security", ["find-certificate", "-a", "-Z", keychain], { encoding: "utf8" });
+    if (!listed.stdout?.includes(sha1)) ok("the HTTPS certificate wasn't in your login keychain");
+    else {
+      const r = spawnSync("security", ["delete-certificate", "-Z", sha1, keychain], { encoding: "utf8" });
+      if (r.status === 0) ok("removed Ground Control's HTTPS certificate from your login keychain");
+      else bad(`could not remove it from your login keychain: ${(r.stderr || r.stdout).trim()} ${c.dim("→")} ${c.cyan("open Keychain Access and delete \"Caddy Local Authority\"")}`);
+    }
     // `caddy trust` (older setups) may have put it in the System keychain instead.
     const sys = spawnSync("security", ["find-certificate", "-Z", "-a", "/Library/Keychains/System.keychain"], { encoding: "utf8" });
     if (sys.stdout?.includes(sha1)) warn(`it's also in the System keychain; remove it with: sudo security delete-certificate -Z ${sha1} /Library/Keychains/System.keychain`);
   } else {
-    const caddy = which("caddy");
+    const caddy = findCaddy()?.path ?? null;
     if (!caddy) throw new Error("Caddy is not installed, so it can't untrust its CA");
     const admin = process.env.GROUNDCONTROL_CADDY_ADMIN ?? "localhost:2019";
     console.log(`Running ${c.cyan("caddy untrust")} (removes the CA from the system trust store; needs sudo)…`);
@@ -290,68 +457,8 @@ export async function untrust(opts: { deleteCa?: boolean } = {}): Promise<void> 
   if (opts.deleteCa) {
     fs.rmSync(authority, { recursive: true, force: true });
     ok(`deleted the CA (${authority}); restart the core to create a fresh, untrusted one: gctl core restart`);
-  } else console.log(c.dim(`The CA files stay in ${authority}; pass --delete-ca to remove them too.`));
-  console.log(c.dim("Firefox keeps its own certificate list: remove \"Caddy Local Authority\" there if you added it."));
+  } else if (!opts.quiet) console.log(c.dim(`The CA files stay in ${authority}; pass --delete-ca to remove them too.`));
+  if (!opts.quiet) console.log(c.dim("Firefox keeps its own certificate list: remove \"Caddy Local Authority\" there if you added it."));
 }
 
-export async function doctor(): Promise<boolean> {
-  const paths = resolvePaths();
-  let healthy = true;
-  console.log(c.bold("Ground Control doctor\n"));
-  const major = Number(process.versions.node.split(".")[0]);
-  (major >= 22 ? ok : bad)(`Node ${process.version}`);
-  const caddy = which("caddy");
-  (caddy ? ok : warn)(caddy ? `Caddy ${version(caddy, ["version"])?.split(" ")[0]} (${caddy})` : "Caddy not installed");
-
-  if (fs.existsSync(paths.configFile)) {
-    const r = parseConfig(fs.readFileSync(paths.configFile, "utf8"));
-    if (r.ok) ok(`config valid (${paths.configFile})`);
-    else {
-      healthy = false;
-      bad(`config invalid (${paths.configFile})`);
-      for (const e of r.errors) console.log(`    line ${e.line ?? "?"}: ${e.message}`);
-    }
-  } else warn(`no config yet; run gctl setup`);
-
-  const svc = serviceStatus(paths);
-  if (svc.mode === "pidfile") ok(`core runs in pidfile mode (${svc.file})${svc.running ? `, pid ${svc.pid}` : ""}`);
-  else if (!svc.installed) {
-    healthy = false;
-    bad(`login service not installed (${svc.mode}); run \`gctl core start\``);
-  } else ok(`login service installed (${svc.mode}: ${svc.file})${svc.atLogin ? "" : c.yellow(" but not enabled")}`);
-  if (svc.running) ok(`groundcontrol-core running (pid ${svc.pid})`);
-  else {
-    const h = await probeHealth(1500);
-    if (h) warn(`a groundcontrol-core (pid ${h.pid}) answers but isn't managed by the ${svc.mode} service${pm2EraDetected() ? "; it looks like the PM2-era core: run `gctl migrate-pm2`" : ""}`);
-    else {
-      healthy = false;
-      bad("groundcontrol-core is not running: `gctl core start`");
-    }
-  }
-  if (pm2EraDetected()) warn(`PM2 still has entries from the PM2-based Devdock (${pm2Home()}): run \`gctl migrate-pm2\``);
-  const legacy = findLegacyInstall();
-  if (legacy) {
-    healthy = false;
-    const what = [legacy.configDir && legacy.paths.configDir, legacy.stateDir && legacy.paths.stateDir, legacy.plist, legacy.unit].filter(Boolean).join(", ");
-    bad(`a Devdock-era install is still here (${what}): run \`gctl migrate-devdock\``);
-  }
-
-  const health = await waitHealthy(3000);
-  if (!health) {
-    bad(`core API not answering on ${connectInfo().baseUrl}`);
-    return false;
-  }
-  ok(`core API v${health.version} up ${Math.round(health.uptimeSec / 60)}m, ${Math.round(health.rssBytes / 1024 / 1024)}MB RSS`);
-  if (health.caddy.ok) ok(`Caddy proxy on ${health.caddy.httpsPort ? `https :${health.caddy.httpsPort}` : `http :${health.caddy.httpPort}`}${health.caddy.error ? c.yellow(` (${health.caddy.error})`) : ""}`);
-  else {
-    healthy = false;
-    bad(`Caddy: ${health.caddy.error}`);
-  }
-  if (health.https.enabled) {
-    if (health.https.trusted) ok("local CA trusted");
-    else warn("local CA not trusted: run `gctl trust`");
-  }
-  for (const r of health.scanRoots) (r.exists ? ok : warn)(`scan root ${r.path}${r.exists ? "" : " does not exist"}`);
-  console.log(`\nDashboard: ${c.blue(health.dashboardUrl)}`);
-  return healthy && health.ok;
-}
+export { doctor } from "./doctor.js";

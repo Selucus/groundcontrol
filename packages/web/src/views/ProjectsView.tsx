@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { groupAction, rescan, stopIdle } from "../actions";
+import { groupAction, stopIdle } from "../actions";
 import { buildRows, groupsOf, inMainList, matchesFilter } from "../lib/rows";
 import { displayStatus, setSort, useStore, type Filter, type SortKey, type SortState } from "../store";
 import { commonPort } from "../lib/format";
 import { FolderHeaderRow, GRID, GroupHeaderRow, ProjectRow, WIDE_ONLY } from "../components/ProjectRow";
-import { IconRefresh, IconSearch } from "../components/Icons";
+import { IconSearch } from "../components/Icons";
 import { Button, MenuItem, Popover, Spinner, useNow } from "../components/ui";
-import { ScanFolders } from "../components/ScanFolders";
+import { Onboarding } from "./Onboarding";
 
 const BASE_FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
@@ -65,9 +65,7 @@ export function ProjectsView() {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* filter chips */}
       {loaded && main.length === 0 ? (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <EmptyProjects />
-        </div>
+        <Onboarding />
       ) : (
         <>
       <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-3 whitespace-nowrap" role="toolbar" aria-label="Filters">
@@ -245,44 +243,6 @@ function LoadingRows() {
       ))}
       <div className="flex items-center justify-center gap-2 py-4 text-[12px] text-faint">
         <Spinner /> Loading projects…
-      </div>
-    </div>
-  );
-}
-
-function EmptyProjects() {
-  const inbox = useStore((s) => Object.values(s.projects).filter((p) => p.registryStatus === "discovered").length);
-  if (inbox > 0) {
-    return (
-      <div className="mx-auto max-w-[460px] px-6 py-20 text-center">
-        <div className="mb-1 text-[17px] font-semibold tracking-tight">
-          {inbox} project{inbox === 1 ? "" : "s"} found
-        </div>
-        <p className="mb-5 text-muted">
-          Ground Control found these in your scan folders. Pick the ones you want; each gets a stable port and a *.localhost URL. Enabling doesn’t start anything.
-        </p>
-        <div className="flex justify-center gap-2">
-          <Button variant="primary" data-autofocus onClick={() => useStore.setState({ view: "inbox" })}>
-            Review {inbox} project{inbox === 1 ? "" : "s"}
-          </Button>
-          <Button onClick={() => void rescan()}>
-            <IconRefresh size={13} /> Rescan
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="mx-auto max-w-[460px] px-6 py-16 text-center">
-      <div className="mb-1 text-[15px] font-semibold">No projects yet</div>
-      <p className="mb-4 text-muted">
-        Ground Control looks for apps (a <code className="num">package.json</code> with a dev script, or a Python app) in your scan folders and lists them here once enabled.
-      </p>
-      <ScanFolders className="mb-4" />
-      <div className="flex justify-center gap-2">
-        <Button variant="primary" onClick={() => void rescan()}>
-          <IconRefresh size={13} /> Rescan
-        </Button>
       </div>
     </div>
   );

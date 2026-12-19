@@ -8,3 +8,6 @@ coverage/
 next-env.d.ts
 !packages/tray/dist/
 out/
+
+# local tooling output
+graphify-out/
