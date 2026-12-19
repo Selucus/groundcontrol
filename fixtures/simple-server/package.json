@@ -1,0 +1,5 @@
+{
+  "name": "simple-server",
+  "private": true,
+  "scripts": { "dev": "node server.js" }
+}
