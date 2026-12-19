@@ -10,7 +10,7 @@ You need macOS or Linux, **Node 22+** (`.nvmrc` pins 24), **pnpm** (`corepack en
 
 ```sh
 pnpm install
-pnpm build                # TypeScript packages + web dashboard
+pnpm build                # TypeScript packages + web dashboard + the npm package bundle
 pnpm -s vitest run        # unit + integration tests (they start real dev servers from fixtures/)
 ```
 
@@ -46,9 +46,11 @@ packages/
   mcp/      `groundcontrol-mcp`, the MCP server for coding agents
   web/      React + Vite + Tailwind dashboard (src/mock = fake data for ?mock=1)
   tray/     Tauri v2 menu-bar app (Rust in src-tauri/)
+  groundcontrol/  the published npm package: build.mjs bundles cli, core, mcp and web into dist/
 fixtures/   fake dev servers used by tests and the sandbox (crasher, port-ignorer, child-spawner, …)
-scripts/    sandbox.sh
-docs/       architecture, status and known limitations
+scripts/    sandbox.sh, set-version.mjs
+packaging/  Homebrew formula and the npm package smoke test
+docs/       architecture, status and known limitations, releasing
 ```
 
 `docs/architecture.md` explains how the pieces fit together.
@@ -87,7 +89,7 @@ CI runs the build and tests on macOS and Linux with Node 22 and 24.
 
 ## Releases
 
-Maintainers tag `vX.Y.Z` on `main`. `.github/workflows/release.yml` builds, tests, packs the npm package, builds the tray app, and drafts a GitHub Release from the matching `CHANGELOG.md` section.
+Maintainers tag `vX.Y.Z` on `main`. `.github/workflows/release.yml` builds, tests, packs the npm package, builds the tray app, and drafts a GitHub Release from the matching `CHANGELOG.md` section. The full checklist (version bump, npm, Homebrew) is in [docs/releasing.md](docs/releasing.md).
 
 ## License
 

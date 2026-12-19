@@ -1,0 +1,53 @@
+{
+  "name": "groundcontrol",
+  "version": "0.1.0",
+  "description": "Run and manage all your local dev servers: stable ports, https://<project>.localhost URLs, a dashboard, CLI and MCP server.",
+  "keywords": [
+    "dev-server",
+    "localhost",
+    "process-manager",
+    "supervisor",
+    "reverse-proxy",
+    "caddy",
+    "ports",
+    "dashboard",
+    "mcp",
+    "cli"
+  ],
+  "homepage": "https://github.com/Selucus/groundcontrol#readme",
+  "bugs": {
+    "url": "https://github.com/Selucus/groundcontrol/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Selucus/groundcontrol.git"
+  },
+  "license": "MIT",
+  "author": "Ben Chapman",
+  "type": "module",
+  "bin": {
+    "groundcontrol": "dist/cli.js",
+    "gctl": "dist/cli.js",
+    "groundcontrol-mcp": "dist/mcp.js"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "bundle": "node build.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

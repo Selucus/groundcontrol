@@ -7,3 +7,4 @@ coverage/
 .next/
 next-env.d.ts
 !packages/tray/dist/
+out/

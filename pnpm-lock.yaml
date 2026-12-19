@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      rolldown:
+        specifier: 1.5.1
+        version: 1.5.1
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -76,6 +79,12 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+
+  packages/groundcontrol:
+    dependencies:
+      better-sqlite3:
+        specifier: ^13.2.0
+        version: 13.2.0
 
   packages/mcp:
     dependencies:

@@ -5,13 +5,52 @@ import path from "node:path";
 import { suggestScanRoots } from "@groundcontrol/core/light";
 import { fileURLToPath } from "node:url";
 
-/** Paths to the core daemon and MCP server entry points. */
-export function bundled(): { daemon: string; mcp: string } {
-  const corePkg = fileURLToPath(import.meta.resolve("@groundcontrol/core/package.json"));
+/**
+ * Where Ground Control's entry points live. Two layouts:
+ * - the published npm package (`groundcontrol`): one bundle whose entry points are siblings
+ *   in its dist/ (cli.js, daemon.js, mcp.js), with `packaged: true`;
+ * - the source checkout: each workspace package's own dist/.
+ * `root` is the package folder or the checkout.
+ */
+export interface Bundled {
+  cli: string;
+  daemon: string;
+  mcp: string;
+  root: string;
+  /** Installed from npm (or a packed tarball): the package manager owns the bin links. */
+  packaged: boolean;
+}
+
+/**
+ * Homebrew installs into a versioned keg (<prefix>/Cellar/groundcontrol/0.1.0/…) that
+ * `brew upgrade` deletes; <prefix>/opt/groundcontrol/… always points at the current one.
+ * Prefer it so the LaunchAgent/systemd unit and MCP configs survive upgrades.
+ */
+export function stableInstallPath(p: string, realpath: (p: string) => string = fs.realpathSync): string {
+  const m = /^(.*)\/Cellar\/([^/]+)\/[^/]+\/(.+)$/.exec(p);
+  if (!m) return p;
+  const opt = path.join(m[1]!, "opt", m[2]!, m[3]!);
+  try {
+    return realpath(opt) === realpath(p) ? opt : p;
+  } catch {
+    return p;
+  }
+}
+
+export function bundled(): Bundled {
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const sib = (name: string) => path.join(stableInstallPath(here), name);
+  if (fs.existsSync(sib("daemon.js")) && fs.existsSync(sib("mcp.js"))) {
+    return { cli: sib("cli.js"), daemon: sib("daemon.js"), mcp: sib("mcp.js"), root: path.dirname(path.dirname(sib("cli.js"))), packaged: true };
+  }
+  const corePkg = fileURLToPath(import.meta.resolve("@groundcontrol/core/package.json"));
+  const root = path.resolve(here, "../../..");
   return {
+    cli: path.join(root, "packages", "cli", "dist", "index.js"),
     daemon: path.join(path.dirname(corePkg), "dist", "daemon.js"),
-    mcp: path.resolve(here, "../../mcp/dist/index.js"),
+    mcp: path.join(root, "packages", "mcp", "dist", "index.js"),
+    root,
+    packaged: false,
   };
 }
 

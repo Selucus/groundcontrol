@@ -1,15 +1,18 @@
 name: Release
 
-# Push a tag like v0.1.0 to build, test and draft a GitHub Release.
-# Nothing is published automatically: review the draft, then press "Publish".
+# Push a tag like v0.1.0 to build, test and draft a GitHub Release with the npm tarball
+# (and the tray app). Review the draft, then press "Publish". See docs/releasing.md.
 #
-# Secrets (none are needed for the draft release as configured):
-#   NPM_TOKEN                     npm automation token, only for the commented-out `npm-publish` job.
-#   Apple signing/notarization, only when the tray app is signed (see the `tray` job):
-#     APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
-#     APPLE_CERTIFICATE_PASSWORD  password for that .p12
-#     APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Your Name (TEAMID)"
-#     APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   notarization (app-specific password)
+# npm: the `npm-publish` job runs only when the repository variable PUBLISH_NPM is "true"
+# (Settings → Secrets and variables → Actions → Variables), and then needs:
+#   NPM_TOKEN                     npm automation (or granular publish) token for `groundcontrol`
+# Provenance (--provenance) requires the GitHub repository to be public.
+#
+# Apple signing/notarization, only when the tray app is signed (see the `tray` job):
+#   APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
+#   APPLE_CERTIFICATE_PASSWORD  password for that .p12
+#   APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Your Name (TEAMID)"
+#   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   notarization (app-specific password)
 
 on:
   push:
@@ -19,9 +22,9 @@ permissions:
   contents: read
 
 env:
-  # TODO(release): the single publishable npm package (CLI + core + MCP bundled together).
-  # Until it exists, this packs the CLI workspace package so the pipeline can be exercised.
-  NPM_PACKAGE_DIR: packages/cli
+  # The one publishable npm package: CLI + core + MCP + dashboard, bundled by
+  # packages/groundcontrol/build.mjs (part of `pnpm build`).
+  NPM_PACKAGE_DIR: packages/groundcontrol
 
 jobs:
   test:
@@ -42,29 +45,48 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
 
-      - name: Check the tag matches the package versions
+      - name: Check the tag matches every version in the repo
         id: version
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          pkg=$(node -p "require('./$NPM_PACKAGE_DIR/package.json').version")
-          tray=$(node -p "require('./packages/tray/src-tauri/tauri.conf.json').version")
-          # TODO(release): make these hard failures once the publishable package exists.
-          [ "$pkg" = "$version" ] || echo "::warning::$NPM_PACKAGE_DIR/package.json is $pkg, tag is $version"
-          [ "$tray" = "$version" ] || echo "::warning::tauri.conf.json is $tray, tag is $version"
+          node scripts/set-version.mjs --check "$version"
+          grep -q "^## \[$version\]" CHANGELOG.md || echo "::warning::CHANGELOG.md has no '## [$version]' section"
 
-      # pnpm pack (rather than npm pack) rewrites "workspace:*" dependencies to real versions.
-      # TODO(release): once the package bundles its workspace deps, `npm pack` works the same.
+      # The package has no workspace dependencies (they're bundled), so plain `npm pack` works.
       - name: Pack
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
-          cd "$NPM_PACKAGE_DIR" && pnpm pack --pack-destination "$GITHUB_WORKSPACE/out"
+          cd "$NPM_PACKAGE_DIR" && npm pack --pack-destination "$GITHUB_WORKSPACE/out"
           ls -l "$GITHUB_WORKSPACE/out"
+
+      - name: Smoke-test the tarball (install into a throwaway prefix, run the bins)
+        run: packaging/smoke.sh out/groundcontrol-${{ steps.version.outputs.version }}.tgz
+
+      - name: sha256 (for the Homebrew formula)
+        run: |
+          cd out
+          shasum -a 256 groundcontrol-*.tgz | tee groundcontrol-${{ steps.version.outputs.version }}.tgz.sha256
+          sum=$(cut -d' ' -f1 groundcontrol-*.tgz.sha256)
+          {
+            echo "### npm tarball"
+            echo
+            echo "\`groundcontrol-${{ steps.version.outputs.version }}.tgz\` sha256:"
+            echo
+            echo "\`\`\`"
+            echo "$sum"
+            echo "\`\`\`"
+            echo
+            echo "Put it in packaging/homebrew/groundcontrol.rb and the tap (Selucus/homebrew-tap) once npm has the same file:"
+            echo "\`curl -sL https://registry.npmjs.org/groundcontrol/-/groundcontrol-${{ steps.version.outputs.version }}.tgz | shasum -a 256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
           name: npm-package
-          path: out/*.tgz
+          path: |
+            out/*.tgz
+            out/*.sha256
           if-no-files-found: error
 
   release:
@@ -106,7 +128,9 @@ jobs:
           tag_name: ${{ github.ref_name }}
           body_path: notes.md
           prerelease: ${{ startsWith(needs.pack.outputs.version, '0.') }}
-          files: out/*.tgz
+          files: |
+            out/*.tgz
+            out/*.sha256
           fail_on_unmatched_files: true
 
   tray:
@@ -149,24 +173,43 @@ jobs:
           releaseDraft: true
           uploadUpdaterJson: false
 
-  # TODO(release): enable once the publishable package exists and NPM_TOKEN is set.
-  # Publishing is deliberately separate from the draft so a bad build never reaches npm.
-  #
-  # npm-publish:
-  #   needs: [pack, tray]
-  #   runs-on: ubuntu-latest
-  #   permissions:
-  #     contents: read
-  #     id-token: write   # npm provenance
-  #   steps:
-  #     - uses: actions/download-artifact@v4
-  #       with:
-  #         name: npm-package
-  #         path: out
-  #     - uses: actions/setup-node@v4
-  #       with:
-  #         node-version: 24
-  #         registry-url: https://registry.npmjs.org
-  #     - run: npm publish out/*.tgz --access public --provenance
-  #       env:
-  #         NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+  # Publishing is separate from the draft so a bad build never reaches npm, and it is off
+  # until the repository variable PUBLISH_NPM is set to "true". It publishes the exact
+  # tarball attached to the draft release (same sha256 as printed by `pack`).
+  npm-publish:
+    needs: [pack, tray]
+    if: vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: out
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          # Pre-releases (0.2.0-beta.1) go to the "next" dist-tag, never "latest".
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish "out/groundcontrol-$VERSION.tgz" --access public --provenance --tag "$tag"
+      - name: Registry tarball matches the built one
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          built=$(cut -d' ' -f1 "out/groundcontrol-$VERSION.tgz.sha256")
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -fsSL "https://registry.npmjs.org/groundcontrol/-/groundcontrol-$VERSION.tgz" | shasum -a 256 | cut -d' ' -f1) && break
+            sleep 10
+          done
+          echo "built $built, registry $got"
+          [ "$built" = "$got" ] || { echo "::error::registry tarball differs from the built one"; exit 1; }
+          echo "Homebrew sha256 for $VERSION: \`$got\`" >> "$GITHUB_STEP_SUMMARY"

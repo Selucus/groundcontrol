@@ -47,6 +47,14 @@ jobs:
         env:
           GROUNDCONTROL_STOP_LOOPS: "10"
 
+      # The publishable package (packages/groundcontrol, bundled by `pnpm build`): pack it,
+      # install it into a throwaway prefix and run its bins, as a user would.
+      - name: Pack and smoke-test the npm package
+        run: |
+          mkdir -p out
+          (cd packages/groundcontrol && npm pack --pack-destination ../../out)
+          packaging/smoke.sh out/groundcontrol-*.tgz
+
   tray:
     name: tray (cargo check)
     runs-on: macos-latest

@@ -34,7 +34,9 @@ type Env = { Bindings: HttpBindings };
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 export function webDir(): string | null {
-  const candidates = [process.env.GROUNDCONTROL_WEB_DIR, path.resolve(here, "../../web/dist"), path.resolve(here, "../web")];
+  // The published package ships the dashboard next to its bundle (dist/web); a checkout
+  // serves packages/web/dist.
+  const candidates = [process.env.GROUNDCONTROL_WEB_DIR, path.resolve(here, "web"), path.resolve(here, "../../web/dist"), path.resolve(here, "../web")];
   for (const c of candidates) if (c && fs.existsSync(path.join(c, "index.html"))) return c;
   return null;
 }
