@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The tray has no webview windows; plugins are driven from Rust only.",
+  "windows": [],
+  "permissions": []
+}
