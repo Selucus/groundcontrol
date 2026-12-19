@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -253,6 +254,44 @@ export async function trust(): Promise<void> {
   const r = spawnSync(caddy, ["trust", "--address", admin], { stdio: "inherit" });
   if (r.status === 0) ok("local CA trusted. Restart your browser if it still warns.");
   else bad("caddy trust failed");
+}
+
+/**
+ * Undo `trust`: remove Ground Control's local CA from the trust store, and with
+ * `deleteCa` also delete the CA itself (a new one is made on the next start).
+ */
+export async function untrust(opts: { deleteCa?: boolean } = {}): Promise<void> {
+  const authority = path.join(resolvePaths().caddyDataDir, "pki", "authorities", "local");
+  const root = path.join(authority, "root.crt");
+  if (!fs.existsSync(root)) {
+    ok("no local CA exists, so nothing is trusted");
+    return;
+  }
+  if (process.platform === "darwin") {
+    // Match by SHA-1 so only this exact certificate is removed, never another "Caddy Local Authority".
+    const sha1 = new crypto.X509Certificate(fs.readFileSync(root)).fingerprint.replace(/:/g, "");
+    const keychain = path.join(os.homedir(), "Library", "Keychains", "login.keychain-db");
+    const r = spawnSync("security", ["delete-certificate", "-Z", sha1, keychain], { encoding: "utf8" });
+    if (r.status === 0) ok("removed Ground Control's local CA from your login keychain");
+    else if (/could not be found|unable to find/i.test(`${r.stdout}${r.stderr}`)) ok("the local CA wasn't in your login keychain");
+    else bad(`could not remove it: ${(r.stderr || r.stdout).trim()}`);
+    // `caddy trust` (older setups) may have put it in the System keychain instead.
+    const sys = spawnSync("security", ["find-certificate", "-Z", "-a", "/Library/Keychains/System.keychain"], { encoding: "utf8" });
+    if (sys.stdout?.includes(sha1)) warn(`it's also in the System keychain; remove it with: sudo security delete-certificate -Z ${sha1} /Library/Keychains/System.keychain`);
+  } else {
+    const caddy = which("caddy");
+    if (!caddy) throw new Error("Caddy is not installed, so it can't untrust its CA");
+    const admin = process.env.GROUNDCONTROL_CADDY_ADMIN ?? "localhost:2019";
+    console.log(`Running ${c.cyan("caddy untrust")} (removes the CA from the system trust store; needs sudo)…`);
+    const r = spawnSync(caddy, ["untrust", "--address", admin], { stdio: "inherit" });
+    if (r.status === 0) ok("local CA removed from the system trust store");
+    else bad("caddy untrust failed");
+  }
+  if (opts.deleteCa) {
+    fs.rmSync(authority, { recursive: true, force: true });
+    ok(`deleted the CA (${authority}); restart the core to create a fresh, untrusted one: gctl core restart`);
+  } else console.log(c.dim(`The CA files stay in ${authority}; pass --delete-ca to remove them too.`));
+  console.log(c.dim("Firefox keeps its own certificate list: remove \"Caddy Local Authority\" there if you added it."));
 }
 
 export async function doctor(): Promise<boolean> {

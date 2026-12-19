@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { migratePm2 } from "./migrate.js";
 import { migrateDevdock } from "./migrate-devdock.js";
 import { coreLogs, coreRestart, coreStart, coreStop, health, serviceStatus, serviceUninstall } from "./service.js";
-import { doctor, setup, trust } from "./setup.js";
+import { doctor, setup, trust, untrust } from "./setup.js";
 import { bundled, openUrl, stableNode } from "./system.js";
 import { c, projectLine, stripAnsi, table } from "./ui.js";
 
@@ -1065,7 +1065,12 @@ program
       if (!(await doctor())) process.exitCode = 1;
     }),
   );
-program.command("trust").description("trust Caddy's local CA for https://*.localhost (needs sudo)").action(() => run(trust));
+program.command("trust").description("trust the local CA so https://*.localhost loads without warnings (macOS asks for approval)").action(() => run(trust));
+program
+  .command("untrust")
+  .description("stop trusting the local CA (and with --delete-ca, delete it)")
+  .option("--delete-ca", "also delete the CA's files; a new, untrusted one is created on the next start")
+  .action((o: { deleteCa?: boolean }) => run(() => untrust(o)));
 
 program
   .command("mcp-config")

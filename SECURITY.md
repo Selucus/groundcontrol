@@ -76,7 +76,7 @@ Until you trust the CA, browsers show certificate warnings. Running `gctl trust`
 
 **What trusting it means:** your browsers will accept any certificate signed by that CA, for any domain, because Caddy's local CA has no name constraints. Anyone who can read `root.key` (any process running as you, or root) could mint certificates your browser trusts for any site. Treat `~/.config/groundcontrol/caddy/` as a secret. If you stop using Ground Control, untrust the CA.
 
-**To untrust/remove it:**
+**To untrust/remove it:** run `gctl untrust --delete-ca`. It removes this exact certificate (matched by its SHA-1 fingerprint) from the macOS login keychain, or runs `caddy untrust` on Linux, then deletes the CA's files. Without `--delete-ca` it only untrusts. To do it by hand:
 
 - macOS: open **Keychain Access → login → Certificates**, then delete "Caddy Local Authority – … Root". Or run `security delete-certificate -c "Caddy Local Authority" ~/Library/Keychains/login.keychain-db`.
 - Linux: `caddy untrust --cert ~/.config/groundcontrol/caddy/pki/authorities/local/root.crt`, or delete the Caddy certificate from `/usr/local/share/ca-certificates/` (Debian/Ubuntu) or `/etc/pki/ca-trust/source/anchors/` (Fedora), then run `sudo update-ca-certificates` / `sudo update-ca-trust`.
@@ -102,7 +102,9 @@ The API refuses these to requests tagged `mcp`:
 
 - adding projects, renaming them, or changing any config (`PATCH /projects/:id`, folders, scan folders)
 - trusting the HTTPS CA
-- opening terminal windows
+- opening terminal windows, the editor or Finder
+- killing processes by port (`POST /ports/:port/kill`)
+- removing projects (`DELETE /projects/:id`)
 - stopping or restarting a project marked `agentProtected: true` (starting a stopped one is allowed)
 
 Every MCP action is recorded in the event log with source `mcp` (`gctl events`). One side effect: `find_project_by_path` inside a git worktree of a known project registers that worktree as a variant project. It inherits the parent's settings and adds no new command.
@@ -117,9 +119,9 @@ Every MCP action is recorded in the event log with source `mcp` (`gctl events`).
 | `~/.config/groundcontrol/config.yaml` | settings, project overrides, custom commands, **`env` values you configured** | in a `0700` directory |
 | `~/.config/groundcontrol/state.db` | SQLite: projects, ports, runs, metrics, activity, event log | in a `0700` directory |
 | `~/.config/groundcontrol/caddy/` | Caddy data, including the local CA private key | Caddy-managed, keys `0600` |
-| `~/.local/state/groundcontrol/logs/core.log` | core's own log | default umask |
-| `~/.local/state/groundcontrol/projects/<id>/` | dev server stdout/stderr | default umask |
-| `~/.local/state/groundcontrol/access.log` | Caddy access log for `*.localhost` (not the dashboard) | default umask |
+| `~/.local/state/groundcontrol/logs/core.log` | core's own log | in a `0700` directory |
+| `~/.local/state/groundcontrol/projects/<id>/` | dev server stdout/stderr | in a `0700` directory |
+| `~/.local/state/groundcontrol/access.log` | Caddy access log for `*.localhost` (not the dashboard) | in a `0700` directory |
 
 Paths follow `XDG_CONFIG_HOME` / `XDG_STATE_HOME`, or `GROUNDCONTROL_CONFIG_DIR` / `GROUNDCONTROL_STATE_DIR`. The `.env` check reads only key **names** from `.env.example`-style files and your `.env*` files. Values are never stored or shown.
 
@@ -134,5 +136,4 @@ Ground Control has **no telemetry**, no analytics, no update checks and no crash
 - A top-level navigation from another site can wake a project that is *not* stopped on purpose, for example one stopped by an idle policy. This happens when you click a link to `https://<id>.localhost` on any web page. It only starts the project's normal command, and the other site can't read the response.
 - Clients that send no `Sec-Fetch-*` headers (any local program) can wake projects through their URLs.
 - The WebSocket token travels in the URL query string. It never leaves loopback, and Caddy's access log skips the dashboard host, but a local debugging proxy you run could record it.
-- Log and state files under `~/.local/state/groundcontrol/` use your default umask, so on a shared machine other users may be able to read dev server logs.
 - If ports 80/443 are taken, Caddy falls back to 8080/8443 (or higher). The loopback guard still applies.

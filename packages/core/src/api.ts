@@ -377,6 +377,7 @@ export function createApi(app: App): Hono<Env> {
   v1.delete("/projects/:id", async (c) => {
     const id = need(c);
     if (!id) return notFound(c);
+    if (sourceOf(c) === "mcp") return c.json({ error: "projects cannot be removed through MCP" }, 403);
     await app.forget(id, sourceOf(c));
     return c.json({ ok: true });
   });
@@ -450,6 +451,7 @@ export function createApi(app: App): Hono<Env> {
   v1.post("/projects/:id/open-editor", (c) => {
     const id = need(c);
     if (!id) return notFound(c);
+    if (sourceOf(c) === "mcp") return c.json({ error: "agents can't open the editor; ask the user" }, 403);
     const p = app.registry.get(id)!;
     const editor = app.config.current.settings.editor;
     try {
@@ -483,6 +485,7 @@ export function createApi(app: App): Hono<Env> {
   v1.post("/projects/:id/reveal", (c) => {
     const id = need(c);
     if (!id) return notFound(c);
+    if (sourceOf(c) === "mcp") return c.json({ error: "agents can't open Finder windows" }, 403);
     const p = app.registry.get(id)!;
     const [cmd, args] = process.platform === "darwin" ? ["open", ["-R", p.path]] : ["xdg-open", [path.dirname(p.path)]];
     const child = spawn(cmd as string, args as string[], { detached: true, stdio: "ignore" });
@@ -529,6 +532,8 @@ export function createApi(app: App): Hono<Env> {
   });
 
   v1.post("/ports/:port/kill", async (c) => {
+    // Killing an arbitrary process is a human decision (the dashboard confirms the PID first).
+    if (sourceOf(c) === "mcp") return c.json({ error: "agents can't kill processes by port" }, 403);
     const port = Number(c.req.param("port"));
     const body = (await c.req.json().catch(() => ({}))) as { confirmPid?: number };
     if (!body.confirmPid) return c.json({ error: "confirmPid is required" }, 400);

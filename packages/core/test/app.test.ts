@@ -141,6 +141,21 @@ let apiApp: import("../src/app.js").App;
     expect(envRes.status).toBe(428);
   });
 
+  it("keeps agents away from the editor, Finder, killing processes and removing projects", async () => {
+    const asMcp = (path: string, method: string, body?: unknown) =>
+      api.request(
+        path,
+        { method, headers: { host: "127.0.0.1:7777", "x-groundcontrol-source": "mcp", "content-type": "application/json", ...auth() }, ...(body ? { body: JSON.stringify(body) } : {}) },
+        env,
+      );
+    expect((await asMcp("/api/v1/projects/blog/open-editor", "POST", {})).status).toBe(403);
+    expect((await asMcp("/api/v1/projects/blog/reveal", "POST", {})).status).toBe(403);
+    expect((await asMcp("/api/v1/projects/blog/open-terminal", "POST", {})).status).toBe(403);
+    expect((await asMcp("/api/v1/ports/4101/kill", "POST", { confirmPid: 1 })).status).toBe(403);
+    expect((await asMcp("/api/v1/projects/blog", "DELETE")).status).toBe(403);
+    expect(apiApp.registry.get("blog")).not.toBeNull();
+  });
+
   it("only lets Caddy's wake route wake projects", async () => {
     const direct = await api.request("/wake/blog", { headers: { host: "127.0.0.1:7777" } }, env_);
     expect(direct.status).toBe(404);

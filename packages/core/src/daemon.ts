@@ -13,6 +13,16 @@ import { ensureToken } from "./token.js";
 /** groundcontrol-core entry point; normally run by launchd/systemd (or `gctl core start`). */
 async function main(): Promise<void> {
   const paths = resolvePaths();
+  // Config holds the API token and the local CA's private key; state holds logs
+  // and the database. Neither should be readable by other users on the machine.
+  for (const dir of [paths.configDir, paths.stateDir]) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(dir, 0o700);
+    } catch {
+      /* not ours to change (e.g. a shared mount); carry on */
+    }
+  }
   // Copy-truncate core's own logs (pino and the service manager append to them).
   const rotate = () => {
     rotateIfLarge(paths.coreLogFile);
