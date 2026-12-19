@@ -104,11 +104,24 @@ export async function migratePm2(opts: { startCore?: boolean } = {}): Promise<Mi
     const procs = parseJlist(jl.out);
     const ours = procs.filter((p) => !p.module && isDevdockPm2Name(p.name));
     wasRunning = ours.filter((p) => p.name.startsWith("dd:") && p.status === "online").map((p) => p.name.slice(3));
-    for (const p of ours) {
+    // The old core first: while it runs, its Caddy watchdog would start devdock-caddy
+    // again under PM2 the moment we delete it. Caddy last, after the servers.
+    const rank = (n: string) => (n === "devdock-core" ? 0 : n === "devdock-caddy" ? 2 : 1);
+    for (const p of [...ours].sort((a, b) => rank(a.name) - rank(b.name))) {
       const r = pm2("delete", p.name);
       if (r.code !== 0) throw new Error(`pm2 delete ${p.name} failed:\n${r.out}`);
       result.removed.push(p.name);
       say(`${c.green("✓")} removed ${p.name} from PM2 (was ${p.status})`);
+    }
+    // Anything the old core managed to restart before it stopped: remove it too.
+    for (let pass = 0; pass < 3; pass++) {
+      const again = pm2("jlist");
+      const back = again.code === 0 ? parseJlist(again.out).filter((p) => !p.module && isDevdockPm2Name(p.name)) : [];
+      if (!back.length) break;
+      for (const p of back) {
+        pm2("delete", p.name);
+        say(`${c.green("✓")} removed ${p.name} from PM2 again (the old core had restarted it)`);
+      }
     }
     result.kept = procs.filter((p) => !p.module && !isDevdockPm2Name(p.name)).map((p) => p.name);
     const hasLogrotate = logrotateInstalled || procs.some((p) => p.module && p.name === "pm2-logrotate");
