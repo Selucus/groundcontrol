@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.DS_Store
+.playwright-mcp/
+.next/
+next-env.d.ts
+!packages/tray/dist/
