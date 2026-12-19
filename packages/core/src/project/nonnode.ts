@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Framework, PackageManager } from "@devdock/shared";
+import type { Framework, PackageManager } from "@groundcontrol/shared";
 
 /**
  * Discovery for dev servers that aren't npm scripts: Python web apps and Rojo
  * (Roblox) projects. Each returns a shell command that listens on $PORT, since
- * Devdock always sets PORT in the environment.
+ * Ground Control always sets PORT in the environment.
  */
 export interface DetectedApp {
   name: string;
@@ -153,7 +153,7 @@ function detectPython(dir: string): DetectedApp | null {
           ...base,
           framework: fw(),
           command: `bash ${rel}`,
-          source: `${rel}${usesPort ? "" : " (doesn't read $PORT: Devdock will detect its real port)"}`,
+          source: `${rel}${usesPort ? "" : " (doesn't read $PORT: Ground Control will detect its real port)"}`,
         };
       }
     }

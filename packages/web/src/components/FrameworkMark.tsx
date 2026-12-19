@@ -1,4 +1,4 @@
-import type { Framework } from "@devdock/shared";
+import type { Framework } from "@groundcontrol/shared";
 
 const LABEL: Record<Framework, string> = {
   vite: "Vite",

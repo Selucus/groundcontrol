@@ -1,4 +1,4 @@
-# Devdock status
+# Ground Control status
 
 All milestones M0–M11 are implemented. This file records what works, how it was verified, and known limitations.
 
@@ -10,20 +10,20 @@ All milestones M0–M11 are implemented. This file records what works, how it wa
 | M1 | Process supervisor (replaced PM2), command building, Node version wrapping, reconciliation, CLI ls/start/stop/logs | ✅ | `supervisor.test.ts`, `integration.test.ts` (real processes), sandbox runs |
 | M2 | Port allocator + detector (lsof/ss), readiness, conflicts, `/ports` | ✅ | `units.test.ts` parsers, `integration.test.ts` drift/conflict |
 | M3 | HTTP API + WebSocket + token/Host/Origin security | ✅ | `app.test.ts` security suite, curl smoke tests |
-| M4 | Web UI | ✅ | `pnpm --filter @devdock/web build`, browser checks against a live core |
+| M4 | Web UI | ✅ | `pnpm --filter @groundcontrol/web build`, browser checks against a live core |
 | M5 | Discovery scanner, inbox, monorepos | ✅ | `app.test.ts` scanner suite |
-| M6 | Caddy ProxyManager, HTTPS, devdock.localhost | ✅ | Caddy config snapshot test; live Vite HMR through Caddy |
+| M6 | Caddy ProxyManager, HTTPS, groundcontrol.localhost | ✅ | Caddy config snapshot test; live Vite HMR through Caddy |
 | M7 | Metrics, activity, idle policies, wake on request, Insights | ✅ | idle unit test; wake flow through Caddy |
-| M8 | Groups, profiles, dependsOn, command palette | ✅ | API/CLI (`devdock up`), UI palette |
+| M8 | Groups, profiles, dependsOn, command palette | ✅ | API/CLI (`gctl up`), UI palette |
 | M9 | MCP server | ✅ | JSON-RPC session: `find_project_by_path` → `restart_project` → `get_logs` |
-| M10 | Tauri tray app | ✅ | `pnpm --filter @devdock/tray build`, run against live core |
-| M11 | `devdock setup`, `doctor`, README | ✅ | setup run on the dev machine |
+| M10 | Tauri tray app | ✅ | `pnpm --filter @groundcontrol/tray build`, run against live core |
+| M11 | `gctl setup`, `doctor`, README | ✅ | setup run on the dev machine |
 
 ## Acceptance criteria (§17)
 
 1. **Inbox within 10s.** Scanning ~/.t3/projects takes well under a second. ✅
 2. **Vite over https://<id>.localhost with HMR.** Vite starts with `--port N --strictPort`, and the HMR websocket works through Caddy (verified with a real Vite 8 app; an edit triggered an HMR message). ✅
-3. **Stopping frees the port within 6s, 50 times in a row.** `DEVDOCK_STOP_LOOPS=50` integration run with `child-spawner` (a detached child that ignores SIGINT) passed. ✅
+3. **Stopping frees the port within 6s, 50 times in a row.** `GROUNDCONTROL_STOP_LOOPS=50` integration run with `child-spawner` (a detached child that ignores SIGINT) passed. ✅
 4. **Reboot brings everything back.** Core is a login service (LaunchAgent / systemd user unit, no sudo). On start, the supervisor finds that the recorded dev servers and Caddy died with the reboot and restarts them; core then reconciles and starts autostart projects. Adoption and "died while core was down → restart" are covered by `supervisor.test.ts` and a sandbox run (SIGKILLed core, server killed while core was down). ⚠️ Not exercised by an actual reboot/login here (see Known limitations).
 5. **Next.js RAM within 10% of `ps`.** Measured 0.1% difference over the whole tree (sampled at the same time). ✅
 6. **Cross-origin mutating request rejected.** `app.test.ts`. ✅
@@ -33,7 +33,7 @@ All milestones M0–M11 are implemented. This file records what works, how it wa
 ## Deviations from the design doc
 
 - **Process metrics** use one shared `ps -A` snapshot per tick (tree + RSS + CPU time deltas) instead of `pidtree` + `pidusage`. Those spawned two `ps` per project per sample (~2% CPU); a single snapshot keeps core under 1%.
-- **No PM2** (it is AGPL-3.0 and shared the user's `~/.pm2`). Devdock's own supervisor (`packages/core/src/supervisor.ts`) spawns dev servers and Caddy detached (own session/process group, stdout/stderr to files via fds), persists the process table in `~/.local/state/devdock/supervisor/procs.json` (pid + `ps lstart` start time + spec), tails the log files, re-adopts on core start, restarts with backoff (1s ×1.5, cap 15s), group-kills on stop and rotates logs by copy-truncate at 10 MB. Core runs under launchd/systemd (or a pidfile in sandboxes). `devdock migrate-pm2` moves PM2-era installs over.
+- **No PM2** (it is AGPL-3.0 and shared the user's `~/.pm2`). Ground Control's own supervisor (`packages/core/src/supervisor.ts`) spawns dev servers and Caddy detached (own session/process group, stdout/stderr to files via fds), persists the process table in `~/.local/state/groundcontrol/supervisor/procs.json` (pid + `ps lstart` start time + spec), tails the log files, re-adopts on core start, restarts with backoff (1s ×1.5, cap 15s), group-kills on stop and rotates logs by copy-truncate at 10 MB. Core runs under launchd/systemd (or a pidfile in sandboxes). `gctl migrate-pm2` moves PM2-era installs over.
 - **Kill timeout** is 3000ms (doc: 5000) so stubborn trees are SIGKILLed early enough to meet the 6s port-free criterion.
 - **Every `/api` request** needs the token, not only mutating ones (stricter than §11).
 - **Setting a custom `command`** through the API needs `?confirm=command`, which the UI sends after its confirmation dialog. MCP can never change config.
@@ -54,7 +54,7 @@ A separate review pass found 14 issues; all were fixed, with regression tests wh
 
 - Activity is tracked only through `*.localhost` URLs (§9), as the UI notes.
 - Linux support is implemented (`ss`, `/proc`, setcap advice) but only the parsers are tested on this machine; CI runs on ubuntu-latest.
-- HTTPS needs `devdock trust` (sudo) once; until then browsers warn. Set `https: false` for plain HTTP.
-- If another program owns 80/443 (e.g. OrbStack), Caddy falls back to 8080/8443 and every URL includes the port. `devdock doctor` says so.
-- **launchd at login / crash relaunch not verified.** `kickstart`, `kickstart -k`, `kill SIGTERM` (a clean exit stays stopped) and `bootout` were checked with a throwaway LaunchAgent, and a setsid'd child survived all of them. In the agent shell used for development, launchd left RunAtLoad and KeepAlive relaunches pending ("pended nondemand spawn = speculative"), so start-at-login and restart-after-crash still need checking in a real login session. `devdock core start` doesn't rely on them (it kickstarts explicitly). The systemd unit is untested (no Linux machine here).
+- HTTPS needs `gctl trust` (sudo) once; until then browsers warn. Set `https: false` for plain HTTP.
+- If another program owns 80/443 (e.g. OrbStack), Caddy falls back to 8080/8443 and every URL includes the port. `gctl doctor` says so.
+- **launchd at login / crash relaunch not verified.** `kickstart`, `kickstart -k`, `kill SIGTERM` (a clean exit stays stopped) and `bootout` were checked with a throwaway LaunchAgent, and a setsid'd child survived all of them. In the agent shell used for development, launchd left RunAtLoad and KeepAlive relaunches pending ("pended nondemand spawn = speculative"), so start-at-login and restart-after-crash still need checking in a real login session. `gctl core start` doesn't rely on them (it kickstarts explicitly). The systemd unit is untested (no Linux machine here).
 - The tray's global shortcut opens the dashboard (which has the ⌘K palette) rather than a separate palette window.

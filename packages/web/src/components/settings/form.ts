@@ -1,4 +1,4 @@
-import type { IdlePolicy, ProjectOverride, ProjectPatchInput, ProjectView } from "@devdock/shared";
+import type { IdlePolicy, ProjectOverride, ProjectPatchInput, ProjectView } from "@groundcontrol/shared";
 
 export interface Form {
   script: string;

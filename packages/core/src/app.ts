@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { ProjectIdSchema } from "@devdock/shared";
+import { ProjectIdSchema } from "@groundcontrol/shared";
 import type {
   Config,
   RunStatus,
@@ -11,7 +11,7 @@ import type {
   ProjectView,
   Totals,
   WsServerMessage,
-} from "@devdock/shared";
+} from "@groundcontrol/shared";
 import type { Logger } from "pino";
 import { renameInConfig, type ConfigStore } from "./config/store.js";
 import { envName, expandEnvRefs, missingEnvKeys } from "./project/envfiles.js";
@@ -19,7 +19,7 @@ import type { Db } from "./db/index.js";
 import { which } from "./env.js";
 import { LogService } from "./logs.js";
 import { ActivityTracker, IdleManager, MetricsSampler } from "./monitor.js";
-import { expandHome, type DevdockPaths } from "./paths.js";
+import { expandHome, type GroundControlPaths } from "./paths.js";
 import { platform, type Platform } from "./platform/index.js";
 import { DASHBOARD_HOST, ProxyManager, type RouteSpec } from "./proxy.js";
 import { projectNeedsInstall } from "./project/detect.js";
@@ -30,8 +30,9 @@ import { Runtime, type RunState } from "./runtime.js";
 import { Scanner } from "./scanner.js";
 import { Supervisor } from "./supervisor.js";
 import { userShellPath } from "./env.js";
+import { packageVersion } from "./version.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = packageVersion(import.meta.url);
 
 export interface AppEvents {
   message: [WsServerMessage, string];
@@ -61,7 +62,7 @@ export class App extends EventEmitter<AppEvents> {
   #rescanTimer: NodeJS.Timeout | null = null;
 
   constructor(
-    readonly paths: DevdockPaths,
+    readonly paths: GroundControlPaths,
     readonly config: ConfigStore,
     readonly db: Db,
     readonly token: string,
@@ -172,7 +173,7 @@ export class App extends EventEmitter<AppEvents> {
       const p = this.registry.resolve(row);
       for (const h of this.hostnames(p)) map.set(h, p.id);
     }
-    map.set(DASHBOARD_HOST(tld), "devdock");
+    map.set(DASHBOARD_HOST(tld), "groundcontrol");
     this.activity.setHosts(map);
   }
 
@@ -207,7 +208,7 @@ export class App extends EventEmitter<AppEvents> {
   }
 
   async start(): Promise<void> {
-    this.log.info({ version: VERSION, pid: process.pid }, "devdock-core starting");
+    this.log.info({ version: VERSION, pid: process.pid }, "groundcontrol-core starting");
     const userPath = await userShellPath(this.shell);
     try {
       await this.runtime.init(userPath);
@@ -397,22 +398,22 @@ export class App extends EventEmitter<AppEvents> {
   }
 
   /**
-   * The env a project starts with on top of the basics: DEVDOCK_URL for itself,
-   * DEVDOCK_<DEP>_URL/_PORT for each dependency, then its configured env with
+   * The env a project starts with on top of the basics: GROUNDCONTROL_URL for itself,
+   * GROUNDCONTROL_<DEP>_URL/_PORT for each dependency, then its configured env with
    * ${other.url}/${other.port}/${other.direct} (and ${self.…}) expanded.
    */
   #projectEnv(p: ResolvedProject, port: number): Record<string, string> {
     const out: Record<string, string> = {};
     const self = this.#linkTarget(p.id, port);
     if (self) {
-      out.DEVDOCK_URL = self.url;
-      if (self.direct) out.DEVDOCK_DIRECT_URL = self.direct;
+      out.GROUNDCONTROL_URL = self.url;
+      if (self.direct) out.GROUNDCONTROL_DIRECT_URL = self.direct;
     }
     for (const dep of p.dependsOn) {
       const t = this.#linkTarget(dep);
       if (!t) continue;
-      out[`DEVDOCK_${envName(dep)}_URL`] = t.url;
-      if (t.port) out[`DEVDOCK_${envName(dep)}_PORT`] = String(t.port);
+      out[`GROUNDCONTROL_${envName(dep)}_URL`] = t.url;
+      if (t.port) out[`GROUNDCONTROL_${envName(dep)}_PORT`] = String(t.port);
     }
     return { ...out, ...expandEnvRefs(p.env, (ref) => (ref === "self" ? self : this.#linkTarget(ref))) };
   }
@@ -426,7 +427,7 @@ export class App extends EventEmitter<AppEvents> {
     }
     const tld = this.config.current.settings.tld;
     if (s?.hostBlocked && p.override.preserveHost === true) {
-      w.push(`rejects the ${id}.${tld} Host header; set preserveHost: false (devdock set ${id} preserveHost=false)`);
+      w.push(`rejects the ${id}.${tld} Host header; set preserveHost: false (gctl set ${id} preserveHost=false)`);
     }
     if (s?.primaryPort && s.expectedPort && s.primaryPort !== s.expectedPort) {
       w.push(
@@ -490,7 +491,7 @@ export class App extends EventEmitter<AppEvents> {
   }
 
   /** Change a project's ID everywhere: DB, config.yaml, log folder, hostnames. */
-  /** Remove a project from Devdock (and its config.yaml block). Files on disk are untouched. */
+  /** Remove a project from Ground Control (and its config.yaml block). Files on disk are untouched. */
   async forget(id: string, source: EventSource): Promise<void> {
     const s = this.runtime.peek(id)?.status;
     if (s && s !== "stopped" && s !== "crashed") await this.runtime.stop(id, "user", source);

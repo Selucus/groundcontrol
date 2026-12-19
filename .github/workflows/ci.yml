@@ -45,7 +45,7 @@ jobs:
       # from fixtures/ and use lsof, which both runner images ship with.
       - run: pnpm -s vitest run
         env:
-          DEVDOCK_STOP_LOOPS: "10"
+          GROUNDCONTROL_STOP_LOOPS: "10"
 
   tray:
     name: tray (cargo check)

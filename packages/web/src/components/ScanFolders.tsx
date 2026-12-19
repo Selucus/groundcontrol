@@ -8,7 +8,7 @@ import { Button, Spinner } from "./ui";
 type Data = Awaited<ReturnType<typeof api.scanRoots>>;
 
 /**
- * The folders Devdock scans, with one-click "Add" for folders elsewhere under ~
+ * The folders Ground Control scans, with one-click "Add" for folders elsewhere under ~
  * that look like they hold projects, and a field for any other path.
  */
 export function ScanFolders({ className = "" }: { className?: string }) {

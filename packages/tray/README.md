@@ -1,48 +1,48 @@
-# @devdock/tray
+# @groundcontrol/tray
 
-The Devdock menu-bar app (design doc §13), built with Tauri v2. All the logic is in Rust
-(`src-tauri/src`). It has no window. It talks to devdock-core over HTTP and WebSocket using
+The Ground Control menu-bar app (design doc §13), built with Tauri v2. All the logic is in Rust
+(`src-tauri/src`). It has no window. It talks to groundcontrol-core over HTTP and WebSocket using
 `reqwest` and `tokio-tungstenite`.
 
 ## Build and run
 
 ```sh
-pnpm --filter @devdock/tray build   # → src-tauri/target/release/bundle/macos/Devdock.app
-open packages/tray/src-tauri/target/release/bundle/macos/Devdock.app
-pnpm --filter @devdock/tray dev     # debug build, runs in the foreground
+pnpm --filter @groundcontrol/tray build   # → src-tauri/target/release/bundle/macos/Ground Control.app
+open "packages/tray/src-tauri/target/release/bundle/macos/Ground Control.app"
+pnpm --filter @groundcontrol/tray dev     # debug build, runs in the foreground
 ```
 
-The scripts add `~/.cargo/bin` to `PATH` themselves. `pnpm --filter @devdock/tray icons` regenerates
+The scripts add `~/.cargo/bin` to `PATH` themselves. `pnpm --filter @groundcontrol/tray icons` regenerates
 the tray PNGs and the app icons from `scripts/gen-icons.mjs`.
 
 ## Configuration
 
-Each setting is checked in this order: the env var, then `~/.config/devdock/tray.json`, then core's
-own config. `DEVDOCK_CONFIG_DIR` and `XDG_CONFIG_HOME` are respected, as they are in core.
+Each setting is checked in this order: the env var, then `~/.config/groundcontrol/tray.json`, then core's
+own config. `GROUNDCONTROL_CONFIG_DIR` and `XDG_CONFIG_HOME` are respected, as they are in core.
 
 | Setting | Env | tray.json | Default |
 | --- | --- | --- | --- |
-| Core URL | `DEVDOCK_API_URL` | `apiUrl` | `http://127.0.0.1:<settings.apiPort from config.yaml, else 7777>` |
-| Token | `DEVDOCK_TOKEN` | `tokenFile` | `~/.config/devdock/token` |
-| Global shortcut | `DEVDOCK_TRAY_SHORTCUT` | `shortcut` | `Alt+Super+D` (⌥⌘D). Opens the dashboard. Set `""` or `none` to disable it |
-| Repo, for "Start Devdock core" | `DEVDOCK_REPO` | `repo` | Walks up from the executable. Falls back to `devdock` on the login-shell `PATH` |
+| Core URL | `GROUNDCONTROL_API_URL` | `apiUrl` | `http://127.0.0.1:<settings.apiPort from config.yaml, else 7777>` |
+| Token | `GROUNDCONTROL_TOKEN` | `tokenFile` | `~/.config/groundcontrol/token` |
+| Global shortcut | `GROUNDCONTROL_TRAY_SHORTCUT` | `shortcut` | `Alt+Super+D` (⌥⌘D). Opens the dashboard. Set `""` or `none` to disable it |
+| Repo, for "Start Ground Control core" | `GROUNDCONTROL_REPO` | `repo` | Walks up from the executable. Falls back to `groundcontrol` on the login-shell `PATH` |
 | Projects in menu | | `maxProjects` | 25 (more are behind "More…") |
 
 Debugging:
 
-- `DEVDOCK_TRAY_DEBUG=1` logs connections, requests, WebSocket messages, notifications and every
+- `GROUNDCONTROL_TRAY_DEBUG=1` logs connections, requests, WebSocket messages, notifications and every
   menu rebuild to stdout.
-- `DEVDOCK_TRAY_NO_AUTOSTART=1` skips turning on "Launch at login" the first time the app runs.
-- `DEVDOCK_TRAY_DEBUG_CLICKS="p:stop:blog,profile:side"` fires those menu ids at startup. It only
+- `GROUNDCONTROL_TRAY_NO_AUTOSTART=1` skips turning on "Launch at login" the first time the app runs.
+- `GROUNDCONTROL_TRAY_DEBUG_CLICKS="p:stop:blog,profile:side"` fires those menu ids at startup. It only
   works when debug logging is on.
 
 ## Testing without core
 
 ```sh
 node packages/tray/scripts/mock-core.mjs --port 7788 --token $(printf '0%.0s' {1..64})
-DEVDOCK_API_URL=http://127.0.0.1:7788 DEVDOCK_TOKEN=$(printf '0%.0s' {1..64}) \
-  DEVDOCK_TRAY_DEBUG=1 DEVDOCK_TRAY_NO_AUTOSTART=1 \
-  packages/tray/src-tauri/target/release/bundle/macos/Devdock.app/Contents/MacOS/devdock-tray
+GROUNDCONTROL_API_URL=http://127.0.0.1:7788 GROUNDCONTROL_TOKEN=$(printf '0%.0s' {1..64}) \
+  GROUNDCONTROL_TRAY_DEBUG=1 GROUNDCONTROL_TRAY_NO_AUTOSTART=1 \
+  "packages/tray/src-tauri/target/release/bundle/macos/Ground Control.app/Contents/MacOS/groundcontrol-tray"
 ```
 
 The mock checks the Host header and the token the same way core does. It serves sample projects

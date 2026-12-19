@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import os from "node:os";
 import path from "node:path";
-import { ApiError, type DevdockClient, type LogEntry, type ProjectView } from "@devdock/shared";
-import { clientFromEnv } from "@devdock/core/light";
+import { ApiError, type GroundControlClient, type LogEntry, type ProjectView } from "@groundcontrol/shared";
+import { clientFromEnv, packageVersion } from "@groundcontrol/core/light";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
 /**
- * Devdock MCP server (§14). A thin wrapper over the HTTP API. Agents may
+ * Ground Control MCP server (§14). A thin wrapper over the HTTP API. Agents may
  * start, stop, restart and read, but never change commands, env or config.
  */
 
@@ -58,7 +58,7 @@ async function guard(fn: () => Promise<ToolResult>): Promise<ToolResult> {
     }
     const msg = (err as Error).message ?? String(err);
     if (/ECONNREFUSED|fetch failed/i.test(msg)) {
-      return text(`Devdock core is not reachable at ${info.baseUrl}. Ask the user to run \`devdock core start\`.`, true);
+      return text(`Ground Control core is not reachable at ${info.baseUrl}. Ask the user to run \`gctl core start\`.`, true);
     }
     return text(`Error: ${msg}`, true);
   }
@@ -66,8 +66,8 @@ async function guard(fn: () => Promise<ToolResult>): Promise<ToolResult> {
 
 const expand = (p: string) => (p === "~" ? os.homedir() : p.startsWith("~/") ? path.join(os.homedir(), p.slice(2)) : p);
 
-async function resolveId(c: DevdockClient, id: string): Promise<string> {
-  // Accept a path too, since agents know their cwd better than Devdock IDs.
+async function resolveId(c: GroundControlClient, id: string): Promise<string> {
+  // Accept a path too, since agents know their cwd better than Ground Control IDs.
   if (id.startsWith("/") || id.startsWith("~")) return (await c.findByPath(expand(id))).id;
   return id;
 }
@@ -88,10 +88,10 @@ const ID = z.string().describe("Project id (e.g. \"blog\") or an absolute path i
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 
 const server = new McpServer(
-  { name: "devdock", version: "1.0.0" },
+  { name: "groundcontrol", version: packageVersion(import.meta.url) },
   {
     instructions:
-      "Devdock runs the user's local dev servers. Typical flow: find_project_by_path(<your cwd>) → start_project (waits until ready, returns url) → " +
+      "Ground Control runs the user's local dev servers. Typical flow: find_project_by_path(<your cwd>) → start_project (waits until ready, returns url) → " +
       "after editing code, wait_for_log or check_project to see whether it compiled and serves → get_logs({errorsOnly:true}) to debug. " +
       "Use the returned url (http(s)://<id>.localhost) in a browser, or directUrl for tools that can't resolve *.localhost. " +
       "Working in a git worktree? find_project_by_path from inside it gives you that worktree's own project; start that one, not the main project. " +
@@ -140,7 +140,7 @@ server.registerTool(
   "find_project_by_path",
   {
     title: "Find project by path",
-    description: "Find the Devdock project containing a filesystem path, usually your current working directory. Inside a git worktree of a known project, this registers the worktree as its own project (same settings, its own port and URL), so you run and test your branch's code rather than the main checkout's.",
+    description: "Find the Ground Control project containing a filesystem path, usually your current working directory. Inside a git worktree of a known project, this registers the worktree as its own project (same settings, its own port and URL), so you run and test your branch's code rather than the main checkout's.",
     inputSchema: { path: z.string().describe("Absolute path (\"~/\" is expanded). Relative paths can't be resolved.") },
     annotations: READ,
   },
@@ -325,10 +325,10 @@ server.registerTool(
   "list_ports",
   {
     title: "List listening ports",
-    description: "Listening TCP ports on this machine with their owning process and whether Devdock manages them.",
+    description: "Listening TCP ports on this machine with their owning process and whether Ground Control manages them.",
     inputSchema: {
       port: z.number().int().optional().describe("Only this port."),
-      managedOnly: z.boolean().default(false).describe("Only ports owned by Devdock projects."),
+      managedOnly: z.boolean().default(false).describe("Only ports owned by Ground Control projects."),
     },
     annotations: READ,
   },

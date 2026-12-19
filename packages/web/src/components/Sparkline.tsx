@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { MetricPoint } from "@devdock/shared";
+import type { MetricPoint } from "@groundcontrol/shared";
 import { HISTORY_MS } from "../store";
 
 /** 30-minute memory sparkline. X is wall-clock time so gaps read as gaps. */

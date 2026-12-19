@@ -1,4 +1,4 @@
-import type { ProjectView, RunStatus } from "@devdock/shared";
+import type { ProjectView, RunStatus } from "@groundcontrol/shared";
 
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const wrap = (code: string) => (s: string | number) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));

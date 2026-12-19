@@ -1,4 +1,4 @@
-import type { ProjectView } from "@devdock/shared";
+import type { ProjectView } from "@groundcontrol/shared";
 import { api, conflictOf, errorMessage } from "./lib/api";
 import { refreshProfiles, refreshProjects } from "./connection";
 import { askConfirm, askText, batchToast, renameCollapsed, setPending, setProfileRestore, toast, upsertProject, useStore, type LogFocus } from "./store";
@@ -184,7 +184,7 @@ export async function enableProject(p: ProjectView): Promise<boolean> {
 export async function forgetProject(p: ProjectView): Promise<void> {
   const ok = await askConfirm({
     title: `Remove ${p.name}?`,
-    body: `Devdock will forget ${p.path}. If the folder comes back, it will be rediscovered.`,
+    body: `Ground Control will forget ${p.path}. If the folder comes back, it will be rediscovered.`,
     confirmLabel: "Remove",
     danger: true,
   });
@@ -386,7 +386,7 @@ export async function renameFolder(from: string): Promise<void> {
 export async function deleteFolder(folder: string): Promise<void> {
   const ok = await askConfirm({
     title: `Delete folder “${folder}”?`,
-    body: "Its projects stay in Devdock; they just move out of the folder. Nothing is stopped or deleted on disk.",
+    body: "Its projects stay in Ground Control; they just move out of the folder. Nothing is stopped or deleted on disk.",
     confirmLabel: "Delete folder",
   });
   if (!ok) return;

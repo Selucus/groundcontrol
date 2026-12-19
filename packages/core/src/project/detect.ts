@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Framework, PackageManager } from "@devdock/shared";
+import type { Framework, PackageManager } from "@groundcontrol/shared";
 
 export interface PackageJson {
   name?: string;
@@ -70,7 +70,7 @@ export interface NameContext {
  * ("mixlab"). Generic ones ("web", "app", "api"…) borrow the nearest meaningful
  * folder: applicant-insights/web → "applicant-insights" (or
  * "applicant-insights-web" when the folder holds several projects). Workspace
- * packages are prefixed with their monorepo: @devdock/tray → "devdock-tray".
+ * packages are prefixed with their monorepo: @groundcontrol/tray → "groundcontrol-tray".
  */
 export function preferredId(ctx: NameContext): string {
   const raw = ctx.pkg?.name?.trim() ?? "";
@@ -103,8 +103,9 @@ export function preferredId(ctx: NameContext): string {
   return leaf === context ? leaf : `${context}-${leaf}`;
 }
 
-/** IDs that would collide with Devdock's own hostnames (devdock.localhost is the dashboard). */
-export const RESERVED_IDS = new Set(["devdock"]);
+/** IDs that would collide with Ground Control's own hostnames (groundcontrol.localhost is the dashboard). */
+// "devdock" (the earlier name) stays reserved so an old bookmark never lands on a project.
+export const RESERVED_IDS = new Set(["groundcontrol", "devdock"]);
 
 export function baseId(dir: string, pkg: PackageJson | null): string {
   return slugify(pkg?.name?.trim() || path.basename(dir));

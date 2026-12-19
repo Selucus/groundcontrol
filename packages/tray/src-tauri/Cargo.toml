@@ -1,12 +1,13 @@
 [package]
-name = "devdock-tray"
+name = "groundcontrol-tray"
 version = "0.1.0"
-description = "Devdock menu-bar tray app"
+description = "Ground Control menu-bar tray app"
+license = "MIT"
 edition = "2021"
 publish = false
 
 [lib]
-name = "devdock_tray_lib"
+name = "groundcontrol_tray_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

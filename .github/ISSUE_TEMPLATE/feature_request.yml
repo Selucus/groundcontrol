@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or a framework Devdock should detect
+description: Suggest an idea or a framework Ground Control should detect
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like Devdock to do?
+      label: What would you like Ground Control to do?
     validations:
       required: true
   - type: textarea

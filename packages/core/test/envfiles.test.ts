@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { envName, expandEnvRefs, missingEnvKeysNow as missingEnvKeys } from "../src/project/envfiles.js";
 
 let dir: string;
-beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "devdock-env-"))));
+beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-env-"))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe("missingEnvKeys", () => {
@@ -14,9 +14,9 @@ describe("missingEnvKeys", () => {
   });
 
   it("lists template keys no env file (or configured env) defines", async () => {
-    fs.writeFileSync(path.join(dir, ".env.example"), "# comment\nDATABASE_URL=\nexport STRIPE_KEY=sk_test\nAPI_URL=http://x\nDEVDOCK_TEST_UNSET_ZZ=1\n");
+    fs.writeFileSync(path.join(dir, ".env.example"), "# comment\nDATABASE_URL=\nexport STRIPE_KEY=sk_test\nAPI_URL=http://x\nGROUNDCONTROL_TEST_UNSET_ZZ=1\n");
     fs.writeFileSync(path.join(dir, ".env.local"), "DATABASE_URL=postgres://\n");
-    expect(await missingEnvKeys(dir, { API_URL: "x" })).toEqual(["DEVDOCK_TEST_UNSET_ZZ", "STRIPE_KEY"]);
+    expect(await missingEnvKeys(dir, { API_URL: "x" })).toEqual(["GROUNDCONTROL_TEST_UNSET_ZZ", "STRIPE_KEY"]);
   });
 
   it("notices when the .env file changes", async () => {

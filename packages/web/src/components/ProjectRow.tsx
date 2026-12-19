@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { MetricPoint, ProjectView, RunStatus } from "@devdock/shared";
+import type { MetricPoint, ProjectView, RunStatus } from "@groundcontrol/shared";
 import { deleteFolder, openLogs, pinToActualPort, renameFolder, startMany, stopMany } from "../actions";
 import { folderKey } from "../lib/rows";
 import { fmtAgo, fmtBytes, fmtCpu, fmtDuration, splitUrl, tildify } from "../lib/format";

@@ -34,7 +34,7 @@ export interface ClientOptions {
 export type ProjectPatchInput = { [K in keyof ProjectOverride]?: ProjectOverride[K] | null };
 
 /** Typed client for the core HTTP API (§11). Used by the CLI, MCP server, web UI and tray. */
-export class DevdockClient {
+export class GroundControlClient {
   readonly baseUrl: string;
   readonly #token: string;
   readonly #source: EventSource | undefined;
@@ -49,7 +49,7 @@ export class DevdockClient {
 
   async request<T>(method: string, path: string, body?: unknown, timeoutMs = 120_000): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.#token}` };
-    if (this.#source) headers["x-devdock-source"] = this.#source;
+    if (this.#source) headers["x-groundcontrol-source"] = this.#source;
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await this.#fetch(`${this.baseUrl}/api/v1${path}`, {
       method,
@@ -152,7 +152,7 @@ export class DevdockClient {
   stopAll = () => this.request<{ ok: true; stopped: string[] }>("POST", `/actions/stop-all`, {});
   startAutostart = () => this.request<{ ok: true; started: string[] }>("POST", `/actions/start-autostart`, {});
   scan = () => this.request<{ added: string[]; missing: string[] }>("POST", "/scan", {});
-  /** Folders Devdock scans, plus suggested folders under ~ that hold projects. */
+  /** Folders Ground Control scans, plus suggested folders under ~ that hold projects. */
   scanRoots = () =>
     this.request<{
       roots: { path: string; exists: boolean }[];

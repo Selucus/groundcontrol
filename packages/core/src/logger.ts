@@ -12,11 +12,11 @@ export interface LoggerOptions {
   sync?: boolean;
 }
 
-/** Core's logger (§15): JSON lines to a file so `devdock doctor` and humans can read them. */
+/** Core's logger (§15): JSON lines to a file so `gctl doctor` and humans can read them. */
 export function createLogger(opts: LoggerOptions = {}): Logger {
-  const level = opts.level ?? process.env.DEVDOCK_LOG_LEVEL ?? "info";
-  if (!opts.file) return pino({ level, base: { name: "devdock-core" } });
+  const level = opts.level ?? process.env.GROUNDCONTROL_LOG_LEVEL ?? "info";
+  if (!opts.file) return pino({ level, base: { name: "groundcontrol-core" } });
   fs.mkdirSync(path.dirname(opts.file), { recursive: true });
   const dest = pino.destination({ dest: opts.file, sync: opts.sync ?? false, mkdir: true });
-  return pino({ level, base: { name: "devdock-core" } }, dest);
+  return pino({ level, base: { name: "groundcontrol-core" } }, dest);
 }

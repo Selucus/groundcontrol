@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConfigSchema } from "@devdock/shared";
+import { ConfigSchema } from "@groundcontrol/shared";
 
 describe("ConfigSchema", () => {
   it("fills every default from an empty object", () => {

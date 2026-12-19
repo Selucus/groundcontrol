@@ -5,11 +5,19 @@ import path from "node:path";
  * The one name everything else derives from (service label, unit name, folders), so a
  * product rename is a one-line change.
  */
-export const APP_ID = "devdock";
+export const APP_ID = "groundcontrol";
 /** launchd label (macOS LaunchAgent). */
 export const SERVICE_LABEL = `dev.${APP_ID}.core`;
 /** systemd --user unit (Linux). */
-export const SERVICE_UNIT = `${APP_ID}-core.service`;
+export const SERVICE_UNIT = `${APP_ID}.service`;
+
+/**
+ * The product's earlier name. Only `groundcontrol migrate-devdock` (and the hints that
+ * point to it) use these, to find and move a Devdock-era install.
+ */
+export const LEGACY_APP_ID = "devdock";
+export const LEGACY_SERVICE_LABEL = `dev.${LEGACY_APP_ID}.core`;
+export const LEGACY_SERVICE_UNIT = `${LEGACY_APP_ID}-core.service`;
 
 /** Expand a leading "~" to the user's home directory. */
 export function expandHome(p: string, home: string = os.homedir()): string {
@@ -18,7 +26,7 @@ export function expandHome(p: string, home: string = os.homedir()): string {
   return p;
 }
 
-export interface DevdockPaths {
+export interface GroundControlPaths {
   configDir: string;
   configFile: string;
   stateDb: string;
@@ -29,24 +37,36 @@ export interface DevdockPaths {
   coreLogFile: string;
   /** Core's stdout/stderr (crash output) when run by a service manager or `core start`. */
   coreOutFile: string;
-  /** Written by the running core (pid), for `devdock core stop/status` in pidfile mode. */
+  /** Written by the running core (pid), for `gctl core stop/status` in pidfile mode. */
   corePidFile: string;
-  /** Devdock's process supervisor: process table and Caddy's logs. */
+  /** Ground Control's process supervisor: process table and Caddy's logs. */
   supervisorDir: string;
   accessLogFile: string;
 }
 
 /**
- * File locations (§4). Overridable with DEVDOCK_CONFIG_DIR / DEVDOCK_STATE_DIR
- * (used by tests and for running a second instance), then the XDG variables.
+ * File locations (§4). Overridable with GROUNDCONTROL_CONFIG_DIR / GROUNDCONTROL_STATE_DIR
+ * (used by tests and for running a second instance; the old DEVDOCK_CONFIG_DIR /
+ * DEVDOCK_STATE_DIR are still read as deprecated fallbacks), then the XDG variables.
  */
-export function resolvePaths(env: NodeJS.ProcessEnv = process.env): DevdockPaths {
+export function resolvePaths(env: NodeJS.ProcessEnv = process.env): GroundControlPaths {
+  return pathsFor(APP_ID, env.GROUNDCONTROL_CONFIG_DIR ?? env.DEVDOCK_CONFIG_DIR, env.GROUNDCONTROL_STATE_DIR ?? env.DEVDOCK_STATE_DIR, env);
+}
+
+/** Where a Devdock-era install kept its files (XDG-aware, no env overrides). */
+export function legacyPaths(env: NodeJS.ProcessEnv = process.env): GroundControlPaths {
+  return pathsFor(LEGACY_APP_ID, undefined, undefined, env);
+}
+
+/** Is a private instance requested (sandbox, tests)? Includes the deprecated DEVDOCK_* names. */
+export function privateInstance(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.GROUNDCONTROL_STATE_DIR || env.GROUNDCONTROL_CONFIG_DIR || env.DEVDOCK_STATE_DIR || env.DEVDOCK_CONFIG_DIR);
+}
+
+function pathsFor(appId: string, configOverride: string | undefined, stateOverride: string | undefined, env: NodeJS.ProcessEnv): GroundControlPaths {
   const home = env.HOME ?? os.homedir();
-  const configDir =
-    env.DEVDOCK_CONFIG_DIR ?? path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), APP_ID);
-  const stateDir =
-    env.DEVDOCK_STATE_DIR ??
-    path.join(env.XDG_STATE_HOME ?? path.join(home, ".local", "state"), APP_ID);
+  const configDir = configOverride ?? path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), appId);
+  const stateDir = stateOverride ?? path.join(env.XDG_STATE_HOME ?? path.join(home, ".local", "state"), appId);
   const logDir = path.join(stateDir, "logs");
   return {
     configDir,

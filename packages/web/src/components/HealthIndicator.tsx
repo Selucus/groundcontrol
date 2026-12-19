@@ -97,7 +97,7 @@ export function HealthIndicator() {
             <div className="mx-1 mb-2 rounded-md bg-yellow-bg px-2.5 py-2 text-yellow-fg">
               Browsers will warn on https://*.localhost until the local CA is trusted. Use the{" "}
               <span className="font-medium">Trust certificate</span> button in the banner, or run once:
-              <code className="num mt-1 block rounded bg-surface/60 px-1.5 py-1 text-fg">devdock trust</code>
+              <code className="num mt-1 block rounded bg-surface/60 px-1.5 py-1 text-fg">gctl trust</code>
             </div>
           )}
           {!health.config.ok && (
@@ -109,7 +109,7 @@ export function HealthIndicator() {
                     <span>{e.message}</span>
                   </div>
                 ))}
-                <div className="pt-0.5 text-faint">~/.config/devdock/config.yaml</div>
+                <div className="pt-0.5 text-faint">~/.config/groundcontrol/config.yaml</div>
               </div>
             </Section>
           )}

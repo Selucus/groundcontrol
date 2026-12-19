@@ -3,7 +3,7 @@ import { api, errorMessage } from "../lib/api";
 import { toast, useStore } from "../store";
 import { Button, Spinner } from "./ui";
 
-const DISMISS_KEY = "devdock.trustBanner.dismissed";
+const DISMISS_KEY = "groundcontrol.trustBanner.dismissed";
 
 function dismissed(): boolean {
   try {
@@ -43,7 +43,7 @@ export function TrustBanner() {
   return (
     <div role="status" className="flex shrink-0 items-center gap-3 border-b border-line bg-yellow-bg px-4 py-2 text-[12.5px] text-yellow-fg">
       <span className="min-w-0 flex-1">
-        <span className="font-medium">HTTPS isn't trusted yet,</span> so your browser warns on every project URL. Trust Devdock's local
+        <span className="font-medium">HTTPS isn't trusted yet,</span> so your browser warns on every project URL. Trust Ground Control's local
         certificate once and it covers every project, including new ones.
       </span>
       {busy && (

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { clientFromEnv, connectInfo, resolvePaths, stopAllRecorded } from "@devdock/core/light";
-import { ApiError, type DevdockClient, type LogEntry, type LogLine, type ProjectView, type StartResult, type WsServerMessage } from "@devdock/shared";
+import { clientFromEnv, connectInfo, packageVersion, resolvePaths, stopAllRecorded } from "@groundcontrol/core/light";
+import { ApiError, type GroundControlClient, type LogEntry, type LogLine, type ProjectView, type StartResult, type WsServerMessage } from "@groundcontrol/shared";
 import { Command, InvalidArgumentError } from "commander";
 import WebSocket from "ws";
 import { migratePm2 } from "./migrate.js";
+import { migrateDevdock } from "./migrate-devdock.js";
 import { coreLogs, coreRestart, coreStart, coreStop, health, serviceStatus, serviceUninstall } from "./service.js";
 import { doctor, setup, trust } from "./setup.js";
 import { bundled, openUrl, stableNode } from "./system.js";
@@ -13,11 +14,11 @@ import { c, projectLine, stripAnsi, table } from "./ui.js";
 
 const program = new Command();
 program
-  .name("devdock")
+  .name("groundcontrol")
   .description(
-    "Manage local dev servers.\n\nProject ids: most commands accept an id, \".\" or a path, or no id for the project in the current folder.",
+    "Ground Control: manage local dev servers. `gctl` is a short alias for `groundcontrol`.\n\nProject ids: most commands accept an id, \".\" or a path, or no id for the project in the current folder.",
   )
-  .version("1.0.0")
+  .version(packageVersion(import.meta.url))
   .showSuggestionAfterError()
   // commander's own usage errors (unknown option, bad argument) exit 2; help/version exit 0.
   // Set before subcommands are added so they inherit it.
@@ -29,7 +30,7 @@ program
 /** Thrown for wrong usage: exit code 2. */
 class UsageError extends Error {}
 
-function client(): DevdockClient {
+function client(): GroundControlClient {
   return clientFromEnv("cli").client;
 }
 
@@ -54,7 +55,7 @@ async function run(fn: () => Promise<unknown>): Promise<void> {
     }
     else if (/ECONNREFUSED|fetch failed/i.test(String((err as Error).message))) {
       console.error(
-        `${c.red(`Devdock core isn't running`)} ${c.dim(`(nothing answered at ${connectInfo().baseUrl})`)}. Start it with ${c.cyan("devdock core start")}.`,
+        `${c.red(`Ground Control core isn't running`)} ${c.dim(`(nothing answered at ${connectInfo().baseUrl})`)}. Start it with ${c.cyan("gctl core start")}.`,
       );
     } else console.error(c.red(`error: ${(err as Error).message}`));
     process.exitCode = 1;
@@ -62,7 +63,7 @@ async function run(fn: () => Promise<unknown>): Promise<void> {
 }
 
 /** Accept ids, "." or a path; with no args, the project containing the current directory. */
-async function resolveIds(cl: DevdockClient, args: string[]): Promise<string[]> {
+async function resolveIds(cl: GroundControlClient, args: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const a of args.length ? args : ["."]) {
     if (a === "." || a.startsWith("/") || a.startsWith("./") || a.startsWith("../")) {
@@ -70,7 +71,7 @@ async function resolveIds(cl: DevdockClient, args: string[]): Promise<string[]> 
         out.push((await cl.findByPath(fs.realpathSync(a))).id);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404 && !args.length) {
-          throw new UsageError(`no Devdock project contains ${process.cwd()}. Pass an id (devdock ls), or add this folder: devdock add`);
+          throw new UsageError(`no Ground Control project contains ${process.cwd()}. Pass an id (gctl ls), or add this folder: gctl add`);
         }
         throw err;
       }
@@ -138,10 +139,10 @@ function printStart(id: string, r: StartBody): void {
   console.log(`${c.red("✗")} ${c.bold(id)}: ${r.error}`);
   if (r.conflict) {
     console.log(
-      c.dim(`  free it: devdock kill ${r.conflict.port}   ·   run elsewhere once: devdock start ${id} --port <port>   ·   move it: devdock set ${id} port=<port>`),
+      c.dim(`  free it: gctl kill ${r.conflict.port}   ·   run elsewhere once: gctl start ${id} --port <port>   ·   move it: gctl set ${id} port=<port>`),
     );
   }
-  if (/node_modules is missing/.test(r.error ?? "")) console.log(c.dim(`  install: devdock install ${id} --wait   (or: devdock start ${id} --install)`));
+  if (/node_modules is missing/.test(r.error ?? "")) console.log(c.dim(`  install: gctl install ${id} --wait   (or: gctl start ${id} --install)`));
   if (r.logs?.length) console.log(c.dim(r.logs.slice(-15).map((l) => `  ${l}`).join("\n")));
   process.exitCode = 1;
 }
@@ -157,7 +158,7 @@ async function startLike(fn: () => Promise<StartBody>): Promise<StartBody> {
 }
 
 /** Print progress for slow waits: "waiting 34s: shop listening on 4508". */
-function progress(cl: DevdockClient, ids: string[]): () => void {
+function progress(cl: GroundControlClient, ids: string[]): () => void {
   if (!process.stderr.isTTY) return () => undefined;
   const t0 = Date.now();
   const timer = setInterval(async () => {
@@ -243,7 +244,7 @@ program
       if (!ordered.length) {
         if (o.running) console.log("Nothing is running.");
         else if (o.idle) console.log("No idle projects.");
-        else if (!inbox) console.log(`No projects found. See what Devdock scans with: devdock roots   ·   or add one: devdock add <path>`);
+        else if (!inbox) console.log(`No projects found. See what Ground Control scans with: gctl roots   ·   or add one: gctl add <path>`);
       } else {
         const lines: string[][] = [];
         for (const p of ordered) {
@@ -256,7 +257,7 @@ program
         console.log(c.dim(`\n${totals.running} running${extra.length ? ` · ${extra.join(" · ")}` : ""} · ${(totals.mem / 1024 ** 3).toFixed(1)} GB · ${totals.cpu}% CPU`));
       }
       if (inbox && !o.all) {
-        console.log(`${c.cyan(`${inbox} new project${inbox === 1 ? "" : "s"}`)} waiting: ${c.dim("devdock ls -a   ·   devdock enable <id>")}`);
+        console.log(`${c.cyan(`${inbox} new project${inbox === 1 ? "" : "s"}`)} waiting: ${c.dim("gctl ls -a   ·   gctl enable <id>")}`);
       }
     }),
   );
@@ -315,7 +316,7 @@ program
 
 program
   .command("cd")
-  .description("print a project's folder, for a shell function: ddcd() { cd \"$(devdock cd \"$1\")\"; }")
+  .description("print a project's folder, for a shell function: gcd() { cd \"$(gctl cd \"$1\")\"; }")
   .argument("<id>")
   .action((id: string) =>
     run(async () => {
@@ -326,7 +327,7 @@ program
 
 program
   .command("url")
-  .description("print a project's URL (for scripts: curl $(devdock url api)/health)")
+  .description("print a project's URL (for scripts: curl $(gctl url api)/health)")
   .argument("[id]")
   .option("--direct", "print http://127.0.0.1:<port> instead of the *.localhost URL")
   .action((id: string | undefined, o: { direct?: boolean }) =>
@@ -355,7 +356,7 @@ program
       if (o.json) console.log(JSON.stringify(r, null, 2));
       else {
         if (r.status === "stopped" && !r.error) {
-          console.log(`${c.gray("○ stopped")}  ${c.bold(r.id)} ${c.dim(`start it with: devdock start ${r.id}`)}`);
+          console.log(`${c.gray("○ stopped")}  ${c.bold(r.id)} ${c.dim(`start it with: gctl start ${r.id}`)}`);
           process.exitCode = 1;
           return;
         }
@@ -488,7 +489,7 @@ program
   .command("here")
   .description("start the project in the current directory and open it")
   .option("--no-open", "don't open the browser")
-  .option("-y, --yes", "add the folder to Devdock without asking if it isn't known")
+  .option("-y, --yes", "add the folder to Ground Control without asking if it isn't known")
   .action((o: { open: boolean; yes?: boolean }) =>
     run(async () => {
       const cl = client();
@@ -508,8 +509,8 @@ program
         if (!scripts.some((s) => ["dev", "start:dev", "serve", "start"].includes(s))) {
           throw new UsageError(`${path.basename(cwd)} has no dev script${scripts.length ? ` (scripts: ${scripts.join(", ")})` : ""}`);
         }
-        if (!o.yes && !(await confirm(`${cwd} isn't a Devdock project yet. Add it?`))) {
-          console.log(c.dim("add it later with: devdock add"));
+        if (!o.yes && !(await confirm(`${cwd} isn't a Ground Control project yet. Add it?`))) {
+          console.log(c.dim("add it later with: gctl add"));
           return;
         }
         p = await cl.add(cwd);
@@ -635,7 +636,7 @@ program
 
 // ---- profiles, groups, bulk ---------------------------------------------------------------
 
-async function listProfiles(cl: DevdockClient, json = false): Promise<void> {
+async function listProfiles(cl: GroundControlClient, json = false): Promise<void> {
   const { profiles } = await cl.profiles();
   if (json) return console.log(JSON.stringify(profiles, null, 2));
   if (!profiles.length) return console.log("No profiles. Add some under `profiles:` in config.yaml.");
@@ -714,7 +715,7 @@ program
 
 const folder = program
   .command("folder")
-  .description("organise projects into dashboard folders: devdock folder <name> <ids...>")
+  .description("organise projects into dashboard folders: gctl folder <name> <ids...>")
   .argument("[name]", "folder to move projects into (omit to list folders)")
   .argument("[ids...]", "projects to move (default: the one in this directory)")
   .option("--none", "take the projects out of their folder")
@@ -725,7 +726,7 @@ const folder = program
         const { projects } = await cl.projects();
         const byFolder = new Map<string, string[]>();
         for (const p of projects) if (p.folder && !p.parentId) byFolder.set(p.folder, [...(byFolder.get(p.folder) ?? []), p.id]);
-        if (!byFolder.size) return console.log(c.dim("No folders yet. Create one with: devdock folder <name> <ids...>"));
+        if (!byFolder.size) return console.log(c.dim("No folders yet. Create one with: gctl folder <name> <ids...>"));
         for (const [f, list] of [...byFolder].sort(([a], [b]) => a.localeCompare(b))) console.log(`${c.bold(f)} ${c.dim(`(${list.length})`)}  ${list.join(", ")}`);
         return;
       }
@@ -766,7 +767,7 @@ program
     run(() =>
       each(args, async (id) => {
         await client().hide(id);
-        console.log(`${c.gray("◌")} ${c.bold(id)} hidden ${c.dim(`(undo: devdock unhide ${id})`)}`);
+        console.log(`${c.gray("◌")} ${c.bold(id)} hidden ${c.dim(`(undo: gctl unhide ${id})`)}`);
       }),
     ),
   );
@@ -796,7 +797,7 @@ program
     }),
   );
 
-/** Keys `devdock set` may change. Commands and env stay in the dashboard/config (they decide what runs). */
+/** Keys `gctl set` may change. Commands and env stay in the dashboard/config (they decide what runs). */
 const SETTABLE: Record<string, "bool" | "int" | "list" | "string" | "idle"> = {
   port: "int",
   preserveHost: "bool",
@@ -816,7 +817,7 @@ const SETTABLE: Record<string, "bool" | "int" | "list" | "string" | "idle"> = {
 program
   .command("set")
   .description(
-    `change project settings in config.yaml, e.g. devdock set api preserveHost=false port=4600 groups=+work\nkeys: ${Object.keys(SETTABLE).join(", ")} ("key=" clears; lists accept +x / -x)`,
+    `change project settings in config.yaml, e.g. gctl set api preserveHost=false port=4600 groups=+work\nkeys: ${Object.keys(SETTABLE).join(", ")} ("key=" clears; lists accept +x / -x)`,
   )
   .argument("<id>")
   .argument("<key=value...>")
@@ -862,12 +863,12 @@ program
       await cl.update(id, patch);
       console.log(`${c.green("✓")} ${c.bold(id)}: ${Object.entries(patch).map(([k, v]) => `${k}=${v === null ? "(cleared)" : JSON.stringify(v)}`).join(" ")}`);
       if (current.status === "running" && ["port", "preserveHost", "portFlag", "script"].some((k) => k in patch)) {
-        console.log(c.dim(`  restart to apply: devdock restart ${id}`));
+        console.log(c.dim(`  restart to apply: gctl restart ${id}`));
       }
     }),
   );
 
-async function installAndWait(cl: DevdockClient, id: string, quiet = false): Promise<void> {
+async function installAndWait(cl: GroundControlClient, id: string, quiet = false): Promise<void> {
   const t0 = Date.now();
   await cl.install(id);
   if (!quiet) console.log(c.dim(`installing dependencies for ${id}…`));
@@ -902,7 +903,7 @@ program
       const [pid] = await resolveIds(cl, id ? [id] : []);
       if (o.wait) return installAndWait(cl, pid!);
       await cl.install(pid!);
-      console.log(`installing… follow with ${c.cyan(`devdock logs ${pid} -f`)} (or use --wait)`);
+      console.log(`installing… follow with ${c.cyan(`gctl logs ${pid} -f`)} (or use --wait)`);
     }),
   );
 
@@ -915,13 +916,13 @@ program
       const r = await client().scan();
       if (o.json) return console.log(JSON.stringify(r, null, 2));
       console.log(`added: ${r.added.join(", ") || "none"} · missing: ${r.missing.join(", ") || "none"}`);
-      if (r.added.length) console.log(c.dim(`enable with: devdock enable ${r.added.join(" ")}`));
+      if (r.added.length) console.log(c.dim(`enable with: gctl enable ${r.added.join(" ")}`));
     }),
   );
 
 const roots = program
   .command("roots")
-  .description("list the folders Devdock scans, and suggest others that hold projects")
+  .description("list the folders Ground Control scans, and suggest others that hold projects")
   .option("--json", "print JSON")
   .action((o: { json?: boolean }) =>
     run(async () => {
@@ -933,7 +934,7 @@ const roots = program
         console.log(c.bold("\nNot scanned, but they look like they hold projects"));
         for (const s of r.suggestions)
           console.log(`  ${c.cyan("+")} ${s.path} ${c.dim(`(${s.projects} projects: ${s.examples.join(", ")}${s.projects > s.examples.length ? ", …" : ""})`)}`);
-        console.log(c.dim(`\nadd one with: devdock roots add ${JSON.stringify(r.suggestions[0]!.path)}`));
+        console.log(c.dim(`\nadd one with: gctl roots add ${JSON.stringify(r.suggestions[0]!.path)}`));
       }
     }),
   );
@@ -946,11 +947,11 @@ roots
       const r = await client().addScanRoot(fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
       console.log(`${c.green("✓")} now scanning ${r.roots.join(", ")}`);
       if (r.pending) {
-        console.log(c.yellow("still scanning…") + c.dim(" macOS may be asking whether Devdock (node) can access this folder; allow it."));
-        console.log(c.dim("new projects will appear in: devdock ls -a"));
+        console.log(c.yellow("still scanning…") + c.dim(" macOS may be asking whether Ground Control (node) can access this folder; allow it."));
+        console.log(c.dim("new projects will appear in: gctl ls -a"));
       } else if (r.found.length) {
         console.log(`found ${r.found.length} new project${r.found.length === 1 ? "" : "s"}: ${r.found.join(", ")}`);
-        console.log(c.dim(`enable with: devdock enable <id>   ·   see them: devdock ls -a`));
+        console.log(c.dim(`enable with: gctl enable <id>   ·   see them: gctl ls -a`));
       } else console.log(c.dim("no new projects found there"));
     }),
   );
@@ -970,7 +971,7 @@ program
   .command("ports")
   .description("list listening TCP ports (optionally just one)")
   .argument("[port]", "only this port", intArg("port", 1, 65535))
-  .option("--managed", "only ports owned by Devdock projects")
+  .option("--managed", "only ports owned by Ground Control projects")
   .option("--json", "print JSON")
   .action((port: number | undefined, o: { managed?: boolean; json?: boolean }) =>
     run(async () => {
@@ -988,10 +989,10 @@ program
             p.command,
             p.projectId
               ? c.green(p.projectId)
-              : p.kind === "devdock-core"
-                ? c.cyan("devdock core")
-                : p.kind === "devdock-proxy"
-                  ? c.cyan("devdock proxy")
+              : p.kind === "groundcontrol-core"
+                ? c.cyan("gctl core")
+                : p.kind === "groundcontrol-proxy"
+                  ? c.cyan("groundcontrol proxy")
                   : p.kind === "system"
                     ? c.dim("system")
                     : c.dim("—"),
@@ -1005,7 +1006,7 @@ program
 
 program
   .command("kill")
-  .description("kill the (non-Devdock) process listening on a port")
+  .description("kill the (non-Ground Control) process listening on a port")
   .argument("<port>", "port", intArg("port", 1, 65535))
   .action((port: number) =>
     run(async () => {
@@ -1071,32 +1072,32 @@ program
   .description("print the MCP server config for AI agents (JSON on stdout)")
   .action(() => {
     const env: Record<string, string> = {};
-    for (const k of ["DEVDOCK_CONFIG_DIR", "DEVDOCK_API_PORT", "XDG_CONFIG_HOME"]) if (process.env[k]) env[k] = process.env[k]!;
+    for (const k of ["GROUNDCONTROL_CONFIG_DIR", "GROUNDCONTROL_API_PORT", "XDG_CONFIG_HOME"]) if (process.env[k]) env[k] = process.env[k]!;
     const server = { command: stableNode(), args: [bundled().mcp], ...(Object.keys(env).length ? { env } : {}) };
-    console.log(JSON.stringify({ mcpServers: { devdock: server } }, null, 2));
-    console.error(c.dim(`\nClaude Code: claude mcp add devdock -- devdock-mcp`));
+    console.log(JSON.stringify({ mcpServers: { groundcontrol: server } }, null, 2));
+    console.error(c.dim(`\nClaude Code: claude mcp add groundcontrol -- groundcontrol-mcp`));
   });
 
-const core = program.command("core").description("manage the Devdock daemon (dev servers keep running across core restarts)");
+const core = program.command("core").description("manage the Ground Control daemon (dev servers keep running across core restarts)");
 core
   .command("start")
-  .description("start devdock-core (installs the login service: LaunchAgent on macOS, systemd --user on Linux)")
+  .description("start groundcontrol-core (installs the login service: LaunchAgent on macOS, systemd --user on Linux)")
   .action(() =>
     run(async () => {
       const h = await coreStart();
       const st = serviceStatus();
-      if (!h) throw new Error("core didn't answer within 30s; see `devdock core logs`");
-      console.log(`${c.green("✓")} devdock-core running (pid ${h.pid}, ${st.mode}${st.atLogin ? ", starts at login" : ""})`);
+      if (!h) throw new Error("core didn't answer within 30s; see `gctl core logs`");
+      console.log(`${c.green("✓")} groundcontrol-core running (pid ${h.pid}, ${st.mode}${st.atLogin ? ", starts at login" : ""})`);
     }),
   );
 core
   .command("stop")
-  .description("stop devdock-core (dev servers keep running)")
+  .description("stop groundcontrol-core (dev servers keep running)")
   .option("--all", "also stop every dev server and Caddy")
   .action((o: { all?: boolean }) =>
     run(async () => {
       const stopped = await coreStop();
-      console.log(stopped ? "devdock-core stopped" : "devdock-core was not running");
+      console.log(stopped ? "groundcontrol-core stopped" : "groundcontrol-core was not running");
       if (o.all) {
         const names = await stopAllRecorded(resolvePaths().supervisorDir);
         console.log(names.length ? `stopped ${names.join(", ")}` : "no managed processes were running");
@@ -1105,12 +1106,12 @@ core
   );
 core
   .command("restart")
-  .description("restart devdock-core (dev servers keep running and are re-adopted)")
+  .description("restart groundcontrol-core (dev servers keep running and are re-adopted)")
   .action(() =>
     run(async () => {
       const h = await coreRestart();
-      if (!h) throw new Error("core didn't come back within 30s; see `devdock core logs`");
-      console.log(`${c.green("✓")} devdock-core restarted (pid ${h.pid})`);
+      if (!h) throw new Error("core didn't come back within 30s; see `gctl core logs`");
+      console.log(`${c.green("✓")} groundcontrol-core restarted (pid ${h.pid})`);
     }),
   );
 core
@@ -1131,7 +1132,7 @@ core
   );
 core
   .command("logs")
-  .description("show devdock-core's log")
+  .description("show groundcontrol-core's log")
   .option("-f, --follow", "keep printing new lines")
   .option("-n, --lines <n>", "lines to show", intArg("lines", 1, 100_000), 100)
   .action((o: { follow?: boolean; lines: number }) => run(() => coreLogs(o)));
@@ -1151,6 +1152,15 @@ program
   .action(() =>
     run(async () => {
       await migratePm2();
+    }),
+  );
+
+program
+  .command("migrate-devdock")
+  .description("move a Devdock install (Ground Control's earlier name) to Ground Control: stops it, moves its config, state and HTTPS CA, starts the new service and the projects that were running")
+  .action(() =>
+    run(async () => {
+      await migrateDevdock();
     }),
   );
 

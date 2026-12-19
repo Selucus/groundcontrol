@@ -113,7 +113,7 @@ export function ProfilesView() {
 }
 
 /** Fallback until health arrives (the core reports the real path). */
-const CONFIG_PATH = "~/.config/devdock/config.yaml";
+const CONFIG_PATH = "~/.config/groundcontrol/config.yaml";
 
 async function copy(text: string, what: string): Promise<void> {
   try {
@@ -147,7 +147,7 @@ function EmptyProfiles() {
       <IconLayers size={20} className="mx-auto mb-2 text-faint" />
       <div className="mb-1 text-[15px] font-semibold text-fg">No profiles yet</div>
       <p className="mb-4">
-        A profile starts a set of projects in one go. {fromRunning ? `Save the ${running.length} running now by adding this` : "Add one like this"} to your config file; Devdock
+        A profile starts a set of projects in one go. {fromRunning ? `Save the ${running.length} running now by adding this` : "Add one like this"} to your config file; Ground Control
         picks it up straight away.
       </p>
       <div className="mb-3 flex items-center justify-center gap-2">

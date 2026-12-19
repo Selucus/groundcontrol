@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { ConfigSchema, type Config } from "@devdock/shared";
+import { ConfigSchema, type Config } from "@groundcontrol/shared";
 import { watch, type FSWatcher } from "chokidar";
 import type { Logger } from "pino";
 import { applyProjectPatch, applyRename, parseConfig, type ConfigError, type ProjectPatch } from "./parse.js";

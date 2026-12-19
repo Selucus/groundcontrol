@@ -1,4 +1,4 @@
-import type { Totals as TotalsData } from "@devdock/shared";
+import type { Totals as TotalsData } from "@groundcontrol/shared";
 import { fmtBytes, fmtCpu } from "../lib/format";
 import { useStore } from "../store";
 

@@ -1,4 +1,4 @@
-import type { EventRecord } from "@devdock/shared";
+import type { EventRecord } from "@groundcontrol/shared";
 
 export interface EventRow extends EventRecord {
   key: string;
@@ -186,7 +186,7 @@ export function describeEvent(e: EventRecord): string {
     case "unhidden":
       return "Back in Projects";
     case "forgotten":
-      return "Removed from Devdock";
+      return "Removed from Ground Control";
     case "settings_changed":
       return Array.isArray(p.fields) ? `Changed ${p.fields.map((f) => words(String(f))).join(", ")}` : "Settings changed";
     case "port_conflict":

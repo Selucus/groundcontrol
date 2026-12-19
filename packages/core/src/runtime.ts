@@ -8,7 +8,7 @@ import {
   type PortConflict,
   type RunStatus,
   type StopReason,
-} from "@devdock/shared";
+} from "@groundcontrol/shared";
 import type { Logger } from "pino";
 import { cleanEnv, defaultNodeVersion, detectTools } from "./env.js";
 import type { LogService } from "./logs.js";
@@ -93,13 +93,13 @@ export interface RuntimeEvents {
 
 const READY_TIMEOUT_MS = 90_000;
 /**
- * Devdock's own crash-loop limit. The supervisor's maxRestarts only counts exits within
+ * Ground Control's own crash-loop limit. The supervisor's maxRestarts only counts exits within
  * minUptime, so a server that dies ~10s after each start (with exponential backoff
  * between tries) would be restarted forever; the runtime counts exits itself.
  */
 export const MAX_RESTARTS = 5;
 const CRASH_WINDOW_MS = 5 * 60_000;
-const INSTALL_PREFIX = "ddjob:install:";
+const INSTALL_PREFIX = "gcjob:install:";
 const STOP_PORT_WAIT_MS = 6_000;
 const HOST_BLOCKED_RE =
   /blocked request|invalid host header|forbidden host|disallowed host|host .* is not allowed|allowedHosts|allowedDevOrigins|ALLOWED_HOSTS/i;
@@ -159,7 +159,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
   #installStarted = new Map<string, number>();
   /**
    * Builds the project's own env (its configured env with ${other.url} refs expanded,
-   * plus DEVDOCK_URL / DEVDOCK_<DEP>_URL). Set by App, which knows the URLs.
+   * plus GROUNDCONTROL_URL / GROUNDCONTROL_<DEP>_URL). Set by App, which knows the URLs.
    */
   envFor: ((p: ResolvedProject, port: number) => Record<string, string>) | null = null;
   #unknown: SupervisedProc[] = [];
@@ -269,7 +269,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- reconcile ---------------------------------------------------------------
 
-  /** Adopt dd:* processes the supervisor is already running (§5 "Reconciliation on core startup"). */
+  /** Adopt gc:* processes the supervisor is already running (§5 "Reconciliation on core startup"). */
   async reconcile(): Promise<void> {
     const all = await this.supervisor.list();
     await this.#reconcileInstalls(all.filter((p) => p.name.startsWith(INSTALL_PREFIX)));
@@ -322,7 +322,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       if (open) this.registry.endRun(open, "shutdown");
     }
     this.#unknown = unknown;
-    if (unknown.length) this.log.warn({ unknown: unknown.map((u) => u.name) }, "unknown dd:* processes in the supervisor");
+    if (unknown.length) this.log.warn({ unknown: unknown.map((u) => u.name) }, "unknown gc:* processes in the supervisor");
   }
 
   /**
@@ -525,9 +525,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       const owner = this.ownerOfPid(holder.pid);
       const sameProject = cwd !== null && (cwd === p.path || cwd.startsWith(`${p.path}${path.sep}`));
       const error = owner
-        ? `Port ${port} is in use by Devdock project "${owner}"`
+        ? `Port ${port} is in use by Ground Control project "${owner}"`
         : `Port ${port} is in use by ${holder.command || "another process"} (PID ${holder.pid}${cwd ? `, cwd ${tildify(cwd)}` : ""})${
-            sameProject ? ": looks like a copy of this project started outside Devdock; stop it to let Devdock run it" : ""
+            sameProject ? ": looks like a copy of this project started outside Ground Control; stop it to let Ground Control run it" : ""
           }`;
       this.#set(id, { conflict, error, status: "stopped" });
       this.registry.addEvent("port_conflict", id, { ...conflict }, source);
@@ -555,7 +555,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       PORT: String(port),
       FORCE_COLOR: "1",
       BROWSER: "none",
-      DEVDOCK_PROJECT: id,
+      GROUNDCONTROL_PROJECT: id,
       PYTHONUNBUFFERED: "1", // so Python servers' logs stream instead of arriving in 4KB chunks
       ...(this.envFor ? this.envFor(p, port) : p.env),
     };
@@ -629,7 +629,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
         return {
           ok: false,
           ...(diag?.conflict ? { conflict: diag.conflict } : {}),
-          error: `${diag ? `${diag.error}: ` : ""}exited${s.lastExitCode !== null ? ` with code ${s.lastExitCode}` : ""} before becoming ready (Devdock retries up to ${MAX_RESTARTS} times, then marks it crashed)`,
+          error: `${diag ? `${diag.error}: ` : ""}exited${s.lastExitCode !== null ? ` with code ${s.lastExitCode}` : ""} before becoming ready (Ground Control retries up to ${MAX_RESTARTS} times, then marks it crashed)`,
           logs: collapseRepeats(this.logs.read(id, 80).map(stripAnsi)).slice(-50),
         };
       }
@@ -1077,9 +1077,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- unknown processes ------------------------------------------------------------
 
-  /** Kill an unknown dd:* process the user chose to remove. */
+  /** Kill an unknown gc:* process the user chose to remove. */
   async deleteUnknown(name: string): Promise<void> {
-    if (!name.startsWith(PROC_PREFIX)) throw new Error("not a Devdock process");
+    if (!name.startsWith(PROC_PREFIX)) throw new Error("not a Ground Control process");
     await this.supervisor.delete(name);
     this.#unknown = this.#unknown.filter((u) => u.name !== name);
   }

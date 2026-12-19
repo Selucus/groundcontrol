@@ -26,7 +26,7 @@ export function migrate(db: Db, list: readonly string[] = migrations): number {
   const from = schemaVersion(db);
   if (from > list.length) {
     throw new Error(
-      `state.db is at schema version ${from}, newer than this Devdock build supports (${list.length}). Upgrade Devdock.`,
+      `state.db is at schema version ${from}, newer than this Ground Control build supports (${list.length}). Upgrade Ground Control.`,
     );
   }
   for (let v = from; v < list.length; v++) {

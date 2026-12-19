@@ -1,7 +1,8 @@
 {
-  "name": "@devdock/web",
-  "version": "0.0.0",
+  "name": "@groundcontrol/web",
+  "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@devdock/shared": "workspace:*",
+    "@groundcontrol/shared": "workspace:*",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-search": "0.16.0",
     "@xterm/xterm": "6.0.0",

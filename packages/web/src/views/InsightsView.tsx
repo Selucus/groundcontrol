@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { EventRecord } from "@devdock/shared";
+import type { EventRecord } from "@groundcontrol/shared";
 import { api, errorMessage } from "../lib/api";
 import { fmtAgo, fmtBytes, fmtDateTime, fmtShortDuration } from "../lib/format";
 import { describeEvent } from "../lib/events";

@@ -259,7 +259,7 @@ function EmptyProjects() {
           {inbox} project{inbox === 1 ? "" : "s"} found
         </div>
         <p className="mb-5 text-muted">
-          Devdock found these in your scan folders. Pick the ones you want; each gets a stable port and a *.localhost URL. Enabling doesn’t start anything.
+          Ground Control found these in your scan folders. Pick the ones you want; each gets a stable port and a *.localhost URL. Enabling doesn’t start anything.
         </p>
         <div className="flex justify-center gap-2">
           <Button variant="primary" data-autofocus onClick={() => useStore.setState({ view: "inbox" })}>
@@ -276,7 +276,7 @@ function EmptyProjects() {
     <div className="mx-auto max-w-[460px] px-6 py-16 text-center">
       <div className="mb-1 text-[15px] font-semibold">No projects yet</div>
       <p className="mb-4 text-muted">
-        Devdock looks for apps (a <code className="num">package.json</code> with a dev script, or a Python app) in your scan folders and lists them here once enabled.
+        Ground Control looks for apps (a <code className="num">package.json</code> with a dev script, or a Python app) in your scan folders and lists them here once enabled.
       </p>
       <ScanFolders className="mb-4" />
       <div className="flex justify-center gap-2">

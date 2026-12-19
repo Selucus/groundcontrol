@@ -3,18 +3,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { SERVICE_LABEL, SERVICE_UNIT, connectInfo, resolvePaths, type DevdockPaths } from "@devdock/core/light";
-import { DevdockClient, type HealthInfo } from "@devdock/shared";
+import { SERVICE_LABEL, SERVICE_UNIT, connectInfo, privateInstance, resolvePaths, type GroundControlPaths } from "@groundcontrol/core/light";
+import { GroundControlClient, type HealthInfo } from "@groundcontrol/shared";
+import { devdockEraDetected } from "./migrate-devdock.js";
 import { bundled, stableNode } from "./system.js";
 import { c } from "./ui.js";
 
 /**
- * Runs devdock-core under the OS service manager, without sudo:
+ * Runs groundcontrol-core under the OS service manager, without sudo:
  * - macOS: a LaunchAgent (~/Library/LaunchAgents/<label>.plist), managed with launchctl;
  * - Linux: a systemd --user unit;
- * - otherwise, and whenever DEVDOCK_STATE_DIR / DEVDOCK_CONFIG_DIR point at a private
+ * - otherwise, and whenever GROUNDCONTROL_STATE_DIR / GROUNDCONTROL_CONFIG_DIR point at a private
  *   instance (sandbox, tests): a detached process tracked by a pidfile.
- * DEVDOCK_SERVICE=launchd|systemd|pidfile forces a mode.
+ * GROUNDCONTROL_SERVICE=launchd|systemd|pidfile forces a mode.
  *
  * Dev servers are not children of core in any mode that matters: they run in their own
  * sessions, so stopping or restarting core leaves them running.
@@ -22,9 +23,9 @@ import { c } from "./ui.js";
 export type ServiceMode = "launchd" | "systemd" | "pidfile";
 
 export function serviceMode(env: NodeJS.ProcessEnv = process.env): ServiceMode {
-  const forced = env.DEVDOCK_SERVICE;
+  const forced = env.GROUNDCONTROL_SERVICE;
   if (forced === "launchd" || forced === "systemd" || forced === "pidfile") return forced;
-  if (env.DEVDOCK_STATE_DIR || env.DEVDOCK_CONFIG_DIR) return "pidfile";
+  if (privateInstance(env)) return "pidfile";
   if (process.platform === "darwin" && fs.existsSync("/bin/launchctl")) return "launchd";
   if (process.platform === "linux" && systemdUserAvailable()) return "systemd";
   return "pidfile";
@@ -69,8 +70,8 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The pid in core's pidfile, if that process is alive and is a devdock-core. */
-export function pidfileCore(paths: DevdockPaths = resolvePaths()): number | null {
+/** The pid in core's pidfile, if that process is alive and is a groundcontrol-core. */
+export function pidfileCore(paths: GroundControlPaths = resolvePaths()): number | null {
   let pid: number;
   try {
     pid = Number(fs.readFileSync(paths.corePidFile, "utf8").trim());
@@ -80,7 +81,7 @@ export function pidfileCore(paths: DevdockPaths = resolvePaths()): number | null
   if (!Number.isInteger(pid) || pid <= 1 || !alive(pid)) return null;
   try {
     const cmd = execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
-    return /daemon\.js|devdock-core/.test(cmd) ? pid : null;
+    return /daemon\.js|groundcontrol-core/.test(cmd) ? pid : null;
   } catch {
     return null;
   }
@@ -90,7 +91,7 @@ export async function health(timeoutMs = 1500): Promise<HealthInfo | null> {
   const info = connectInfo();
   if (!info.token) return null;
   try {
-    return await new DevdockClient({ baseUrl: info.baseUrl, token: info.token, source: "cli" }).request<HealthInfo>("GET", "/health", undefined, timeoutMs);
+    return await new GroundControlClient({ baseUrl: info.baseUrl, token: info.token, source: "cli" }).request<HealthInfo>("GET", "/health", undefined, timeoutMs);
   } catch {
     return null;
   }
@@ -108,14 +109,14 @@ export async function waitHealthy(timeoutMs: number, notPid?: number | null): Pr
 
 function daemonPath(): string {
   const { daemon } = bundled();
-  if (!fs.existsSync(daemon)) throw new Error(`core is not built (${daemon}). Run \`pnpm build\` in the Devdock repo.`);
+  if (!fs.existsSync(daemon)) throw new Error(`core is not built (${daemon}). Run \`pnpm build\` in the Ground Control repo.`);
   return daemon;
 }
 
 /** Environment the service gets: enough for core to find the user's shell and tools. */
 function serviceEnv(): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const k of ["PATH", "SHELL", "LANG", "DEVDOCK_CADDY_ADMIN", "DEVDOCK_API_PORT", "DEVDOCK_LOG_LEVEL"]) {
+  for (const k of ["PATH", "SHELL", "LANG", "GROUNDCONTROL_CADDY_ADMIN", "GROUNDCONTROL_API_PORT", "GROUNDCONTROL_LOG_LEVEL"]) {
     const v = process.env[k];
     if (v) env[k] = v;
   }
@@ -149,7 +150,7 @@ export function launchdPlist(opts: { node: string; daemon: string; outFile: stri
   <string>${xml(opts.home)}</string>
   <key>RunAtLoad</key>
   <true/>
-  <!-- Restart after a crash; a clean exit (devdock core stop) stays stopped. -->
+  <!-- Restart after a crash; a clean exit (gctl core stop) stays stopped. -->
   <key>KeepAlive</key>
   <dict>
     <key>SuccessfulExit</key>
@@ -187,7 +188,7 @@ function launchdPid(): number | null {
   return m ? Number(m[1]) : null;
 }
 
-function launchdInstall(paths: DevdockPaths): { changed: boolean } {
+function launchdInstall(paths: GroundControlPaths): { changed: boolean } {
   const file = plistPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.dirname(paths.coreOutFile), { recursive: true });
@@ -216,7 +217,7 @@ export function systemdUnit(opts: { node: string; daemon: string; outFile: strin
     .map(([k, v]) => `Environment=${sdq(`${k}=${v}`)}`)
     .join("\n");
   return `[Unit]
-Description=Devdock core (local dev server manager)
+Description=Ground Control core (local dev server manager)
 After=network.target
 
 [Service]
@@ -240,7 +241,7 @@ function systemctl(...args: string[]): { code: number; out: string } {
   return sh("systemctl", ["--user", ...args]);
 }
 
-function systemdInstall(paths: DevdockPaths): void {
+function systemdInstall(paths: GroundControlPaths): void {
   const file = unitPath();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(path.dirname(paths.coreOutFile), { recursive: true });
@@ -262,7 +263,7 @@ function systemdPid(): number | null {
 
 // ---- pidfile ---------------------------------------------------------------------------
 
-function pidfileStart(paths: DevdockPaths): void {
+function pidfileStart(paths: GroundControlPaths): void {
   if (pidfileCore(paths)) return;
   const daemon = daemonPath();
   fs.mkdirSync(path.dirname(paths.coreOutFile), { recursive: true });
@@ -280,7 +281,7 @@ function pidfileStart(paths: DevdockPaths): void {
   }
 }
 
-async function pidfileStop(paths: DevdockPaths): Promise<boolean> {
+async function pidfileStop(paths: GroundControlPaths): Promise<boolean> {
   const pid = pidfileCore(paths);
   if (!pid) return false;
   process.kill(pid, "SIGTERM");
@@ -291,7 +292,7 @@ async function pidfileStop(paths: DevdockPaths): Promise<boolean> {
 
 // ---- public commands -------------------------------------------------------------------
 
-export function serviceStatus(paths: DevdockPaths = resolvePaths()): ServiceStatus {
+export function serviceStatus(paths: GroundControlPaths = resolvePaths()): ServiceStatus {
   const mode = serviceMode();
   if (mode === "launchd") {
     const pid = launchdPid();
@@ -312,20 +313,23 @@ export function serviceStatus(paths: DevdockPaths = resolvePaths()): ServiceStat
  * Refuse to start a second core: one answering on the API port that this service
  * mode doesn't manage (a PM2-era core, or one started in another mode).
  */
-async function assertNoForeignCore(paths: DevdockPaths): Promise<void> {
+async function assertNoForeignCore(paths: GroundControlPaths): Promise<void> {
   const h = await health(1500);
   if (!h) return;
   const st = serviceStatus(paths);
   if (st.pid === h.pid) return;
   throw new Error(
-    `another devdock-core (pid ${h.pid}) is already answering on ${connectInfo().baseUrl}, outside the ${st.mode} service.` +
-      ` If it was started by PM2 (the earlier PM2-based Devdock), run \`devdock migrate-pm2\`; otherwise stop it first.`,
+    `another groundcontrol-core (pid ${h.pid}) is already answering on ${connectInfo().baseUrl}, outside the ${st.mode} service.` +
+      ` If it was started by PM2 (the earlier PM2-based Devdock), run \`gctl migrate-pm2\`; otherwise stop it first.`,
   );
 }
 
 /** Install (if needed) and start core. Returns the healthy core's info, or null on timeout. */
 export async function coreStart(opts: { wait?: number } = {}): Promise<HealthInfo | null> {
   const paths = resolvePaths();
+  if (devdockEraDetected()) {
+    throw new Error("this machine still has a Devdock install (the earlier name); run `gctl migrate-devdock` to move it to Ground Control first.");
+  }
   await assertNoForeignCore(paths);
   const mode = serviceMode();
   if (mode === "launchd") {

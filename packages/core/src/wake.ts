@@ -20,16 +20,16 @@ p{color:var(--muted);margin:0 0 16px}.spin{width:14px;height:14px;border:2px sol
 button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 14px;cursor:pointer;margin-top:12px}.err{color:var(--err)}.hidden{display:none}
 </style></head><body><main>
 <h1><span class="spin${mode === "stopped" ? " hidden" : ""}" id="spin"></span><span id="title">${mode === "stopped" ? `${name} is stopped` : `Starting ${name}…`}</span></h1>
-<p id="sub">${mode === "stopped" ? "It was stopped on purpose, so visiting it doesn't start it automatically." : "Devdock is starting this project. The page will reload when it's ready."}</p>
+<p id="sub">${mode === "stopped" ? "It was stopped on purpose, so visiting it doesn't start it automatically." : "Ground Control is starting this project. The page will reload when it's ready."}</p>
 <pre id="log"${mode === "stopped" ? ' class="hidden"' : ""}>waiting for output…</pre>
-<button id="retry" class="${mode === "stopped" ? "" : "hidden"}" onclick="location.href=location.pathname+'?${mode === "stopped" ? "__devdock_start" : "__devdock_retry"}=1'">${mode === "stopped" ? `Start ${name}` : "Retry"}</button>
+<button id="retry" class="${mode === "stopped" ? "" : "hidden"}" onclick="location.href=location.pathname+'?${mode === "stopped" ? "__gc_start" : "__gc_retry"}=1'">${mode === "stopped" ? `Start ${name}` : "Retry"}</button>
 </main>
 <script>
 (function(){
   var done=${mode === "stopped" ? "true" : "false"}, fails=0;
   function poll(){
     if(done) return;
-    fetch('/__devdock/status',{cache:'no-store'}).then(function(r){
+    fetch('/__groundcontrol/status',{cache:'no-store'}).then(function(r){
       var ct=r.headers.get('content-type')||'';
       if(ct.indexOf('application/json')<0){ready();return null}
       return r.json();
@@ -41,9 +41,9 @@ button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:6
       if(s.status==='restarting'||(s.restarts>0&&s.status==='starting')){document.getElementById('title').textContent='${name} crashed, retrying ('+Math.max(1,s.restarts)+'/5)…';document.getElementById('sub').textContent='Exited'+(s.exitCode!=null?' with code '+s.exitCode:'')+'. Output from the latest attempt:'}
       if(s.status==='crashed'||s.status==='unhealthy'||(s.status==='stopped'&&s.error)){fail(s.error||('${name} '+s.status));return}
       setTimeout(poll,700);
-    }).catch(function(){ if(++fails>20){fail('Lost contact with Devdock')} else setTimeout(poll,1000) });
+    }).catch(function(){ if(++fails>20){fail('Lost contact with Ground Control')} else setTimeout(poll,1000) });
   }
-  function ready(){done=true;document.getElementById('title').textContent='${name} is ready';setTimeout(function(){location.replace(location.href.replace(/[?&]__devdock_(retry|start)=1/,''))},300)}
+  function ready(){done=true;document.getElementById('title').textContent='${name} is ready';setTimeout(function(){location.replace(location.href.replace(/[?&]__gc_(retry|start)=1/,''))},300)}
   function fail(msg){done=true;document.getElementById('spin').className='hidden';var t=document.getElementById('title');t.textContent='${name} failed to start';t.className='err';document.getElementById('sub').textContent=msg;document.getElementById('retry').className=''}
   poll();
 })();

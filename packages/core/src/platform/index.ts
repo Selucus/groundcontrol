@@ -170,6 +170,6 @@ export function platform(): Platform {
   if (cached) return cached;
   if (process.platform === "darwin") cached = new Darwin();
   else if (process.platform === "linux") cached = new Linux();
-  else throw new Error(`Devdock does not support ${process.platform} yet`);
+  else throw new Error(`Ground Control does not support ${process.platform} yet`);
   return cached;
 }

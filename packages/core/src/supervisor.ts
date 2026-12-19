@@ -6,7 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { groupAlive, isAlive, kill, sameProcess, sleep, snapshot, startTimes, treeOf } from "./proc.js";
 
 /**
- * Devdock's own process supervisor (replaces PM2).
+ * Ground Control's own process supervisor (replaces PM2).
  *
  * Every managed process is spawned detached, in its own session and process group,
  * with stdin ignored and stdout/stderr written straight to log files through file
@@ -19,7 +19,7 @@ import { groupAlive, isAlive, kill, sameProcess, sleep, snapshot, startTimes, tr
 export type ProcStatus = "online" | "stopping" | "stopped" | "errored" | "waiting restart";
 
 export interface ProcSpec {
-  /** Unique name, e.g. "dd:blog", "ddjob:install:blog", "devdock-caddy". */
+  /** Unique name, e.g. "gc:blog", "gcjob:install:blog", "groundcontrol-caddy". */
   name: string;
   /** Executable to run (absolute path, or found on env.PATH). */
   script: string;
@@ -57,7 +57,7 @@ export interface SupervisedProc {
   uptimeAt: number | null;
   cwd: string | null;
   exitCode: number | null;
-  /** PORT from the process's environment (what Devdock started it with). */
+  /** PORT from the process's environment (what Ground Control started it with). */
   envPort: number | null;
 }
 
@@ -307,7 +307,7 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
       const exitFile = this.#exitFile(rec);
       fs.mkdirSync(path.dirname(exitFile), { recursive: true });
       fs.rmSync(exitFile, { force: true });
-      args = ["-c", EXIT_WRAPPER, "devdock-job", exitFile, script, ...args];
+      args = ["-c", EXIT_WRAPPER, "groundcontrol-job", exitFile, script, ...args];
       script = "/bin/sh";
     }
     // O_APPEND descriptors: the child's writes always land at the end, so copy-truncate
@@ -572,7 +572,7 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
         this.emit("log", {
           name: rec.spec.name,
           stream: "err",
-          data: `[devdock] restarting: memory ${Math.round(rss / 1048576)}MB is over the ${Math.round(rec.spec.maxMemoryBytes! / 1048576)}MB limit\n`,
+          data: `[groundcontrol] restarting: memory ${Math.round(rss / 1048576)}MB is over the ${Math.round(rec.spec.maxMemoryBytes! / 1048576)}MB limit\n`,
           at: Date.now(),
         });
         rec.status = "stopping";
@@ -818,9 +818,19 @@ function readTable(file: string, warn: (msg: string, err?: unknown) => void): Re
   }
 }
 
+/** Name and status of every process recorded in a supervisor table, without a running core. */
+export async function listRecorded(dir: string): Promise<{ name: string; status: string }[]> {
+  if (!fs.existsSync(path.join(dir, "procs.json"))) return [];
+  const sup = new Supervisor(dir);
+  await sup.connect({ restartDead: false });
+  const list = (await sup.list()).map((p) => ({ name: p.name, status: p.status }));
+  await sup.disconnect();
+  return list;
+}
+
 /**
  * Stop every process recorded in a supervisor table without a running core
- * (`devdock core stop --all`, sandbox teardown). Returns the names it stopped.
+ * (`gctl core stop --all`, sandbox teardown). Returns the names it stopped.
  */
 export async function stopAllRecorded(dir: string): Promise<string[]> {
   const sup = new Supervisor(dir);

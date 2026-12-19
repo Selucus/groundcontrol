@@ -59,9 +59,9 @@ export function OfflineBanner() {
   return (
     <div className="flex h-8 shrink-0 items-center justify-center gap-2 border-b border-line bg-red-bg text-[12px] text-red-fg">
       <Spinner size={11} />
-      {ever ? "Core unreachable. Reconnecting…" : "Connecting to Devdock core…"}
+      {ever ? "Core unreachable. Reconnecting…" : "Connecting to Ground Control core…"}
       <span className="text-red-fg/70">Is it running? Try</span>
-      <code className="num rounded bg-surface/50 px-1">devdock status</code>
+      <code className="num rounded bg-surface/50 px-1">groundcontrol status</code>
       <button className="ml-2 underline hover:no-underline" onClick={reconnectNow}>
         Retry now
       </button>

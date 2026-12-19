@@ -10,7 +10,7 @@ import { resolvePaths } from "./paths.js";
 import { rotateIfLarge } from "./supervisor.js";
 import { ensureToken } from "./token.js";
 
-/** devdock-core entry point; normally run by launchd/systemd (or `devdock core start`). */
+/** groundcontrol-core entry point; normally run by launchd/systemd (or `gctl core start`). */
 async function main(): Promise<void> {
   const paths = resolvePaths();
   // Copy-truncate core's own logs (pino and the service manager append to them).
@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   };
   rotate();
   setInterval(rotate, 10 * 60_000).unref();
-  const log = createLogger({ file: process.env.DEVDOCK_LOG_STDOUT ? undefined : paths.coreLogFile });
+  const log = createLogger({ file: process.env.GROUNDCONTROL_LOG_STDOUT ? undefined : paths.coreLogFile });
   process.on("uncaughtException", (err) => log.error({ err }, "uncaught exception"));
   process.on("unhandledRejection", (err) => log.error({ err }, "unhandled rejection"));
 
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
 
   writePidFile(paths.corePidFile);
   await app.start();
-  log.info("devdock-core ready");
+  log.info("groundcontrol-core ready");
 }
 
 function writePidFile(file: string): void {
@@ -68,6 +68,6 @@ function removePidFile(file: string): void {
 }
 
 main().catch((err) => {
-  console.error("devdock-core failed to start:", err);
+  console.error("groundcontrol-core failed to start:", err);
   process.exit(1);
 });

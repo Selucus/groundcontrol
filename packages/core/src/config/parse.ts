@@ -1,4 +1,4 @@
-import { ConfigSchema, ProjectOverrideSchema, type Config, type ProjectOverride } from "@devdock/shared";
+import { ConfigSchema, ProjectOverrideSchema, type Config, type ProjectOverride } from "@groundcontrol/shared";
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Document, type Node } from "yaml";
 
 export interface ConfigError {

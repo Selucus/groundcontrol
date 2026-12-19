@@ -1,4 +1,4 @@
-//! API types (a lenient subset of @devdock/shared's api.ts), the tray's state, and the pure
+//! API types (a lenient subset of @groundcontrol/shared's api.ts), the tray's state, and the pure
 //! function that turns state into a menu description. Kept free of Tauri types so it can be
 //! unit-tested and diffed cheaply: the native menu is only rebuilt when the model changes.
 
@@ -124,7 +124,7 @@ pub enum WsMessage {
 #[derive(Debug, Default)]
 pub struct State {
     pub connected: bool,
-    /// "Start Devdock core" was clicked and we're waiting for core to come up.
+    /// "Start Ground Control core" was clicked and we're waiting for core to come up.
     pub core_starting: bool,
     /// Why the last connection attempt failed (shown in the menu).
     pub last_error: Option<String>,
@@ -325,9 +325,9 @@ pub fn build_model(state: &State, max_projects: usize, now: f64) -> TrayModel {
 
     if !state.connected {
         menu.push(disabled(if state.core_starting {
-            "Devdock — starting core…"
+            "Ground Control — starting core…"
         } else {
-            "Devdock — core not running"
+            "Ground Control — core not running"
         }));
         if let Some(e) = &state.last_error {
             menu.push(disabled(truncate(e, 60)));
@@ -335,7 +335,7 @@ pub fn build_model(state: &State, max_projects: usize, now: f64) -> TrayModel {
         menu.push(Node::Sep);
         menu.push(item_if(
             "core-start",
-            "Start Devdock core",
+            "Start Ground Control core",
             !state.core_starting,
         ));
         menu.push(item("retry", "Retry connection"));
@@ -353,9 +353,9 @@ pub fn build_model(state: &State, max_projects: usize, now: f64) -> TrayModel {
     let running: Vec<&&Project> = listed.iter().filter(|p| p.active()).collect();
     let mem: f64 = running.iter().filter_map(|p| p.mem).sum();
     let header = if running.is_empty() {
-        "Devdock — nothing running".to_string()
+        "Ground Control — nothing running".to_string()
     } else {
-        format!("Devdock — {} running · {}", running.len(), fmt_mem(mem))
+        format!("Ground Control — {} running · {}", running.len(), fmt_mem(mem))
     };
     menu.push(disabled(header));
     menu.push(Node::Sep);
@@ -516,7 +516,7 @@ mod tests {
         let text = render_text(&m);
         assert_eq!(m.title, "2");
         assert_eq!(m.look, Look::Crashed);
-        assert!(text.contains("Devdock — 2 running · 2.9 GB"), "{text}");
+        assert!(text.contains("Ground Control — 2 running · 2.9 GB"), "{text}");
         let labels: Vec<&str> = m
             .menu
             .iter()
@@ -551,7 +551,7 @@ mod tests {
         let m = build_model(&s, 25, now_ms());
         assert_eq!(m.look, Look::Unreachable);
         assert_eq!(m.title, "–");
-        assert!(render_text(&m).contains("Start Devdock core"));
+        assert!(render_text(&m).contains("Start Ground Control core"));
     }
 
     #[test]
@@ -570,7 +570,7 @@ mod tests {
     #[test]
     fn logs_url() {
         let mut s = state();
-        s.dashboard_url = Some("https://devdock.localhost/".into());
-        assert_eq!(s.logs_url("blog"), "https://devdock.localhost/#/logs/blog");
+        s.dashboard_url = Some("https://groundcontrol.localhost/".into());
+        assert_eq!(s.logs_url("blog"), "https://groundcontrol.localhost/#/logs/blog");
     }
 }

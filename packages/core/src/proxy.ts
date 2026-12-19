@@ -9,9 +9,9 @@ import { sleep } from "./proc.js";
 
 const exec = promisify(execFile);
 
-/** Caddy admin address; overridable so a sandbox Devdock can run its own Caddy. */
-export const CADDY_ADMIN = process.env.DEVDOCK_CADDY_ADMIN ?? "localhost:2019";
-export const CADDY_PROC_NAME = "devdock-caddy";
+/** Caddy admin address; overridable so a sandbox Ground Control can run its own Caddy. */
+export const CADDY_ADMIN = process.env.GROUNDCONTROL_CADDY_ADMIN ?? "localhost:2019";
+export const CADDY_PROC_NAME = "groundcontrol-caddy";
 /** admin.origins is set, so Caddy requires a matching Origin on every admin call. */
 const ADMIN_HEADERS = { origin: `http://${CADDY_ADMIN}` };
 
@@ -35,7 +35,7 @@ export interface ProxyInput {
   routes: RouteSpec[];
 }
 
-export const DASHBOARD_HOST = (tld: string) => `devdock.${tld}`;
+export const DASHBOARD_HOST = (tld: string) => `groundcontrol.${tld}`;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -44,19 +44,19 @@ function stoppedPage(id: string, dashboard: string): string {
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}
 main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;border-radius:4px}</style>
 <main><h1 style="font-weight:600;font-size:20px">${esc(id)} is stopped</h1>
-<p>Start it from the <a href="${esc(dashboard)}">Devdock dashboard</a> or run <code>devdock start ${esc(id)}</code>.</p></main>`;
+<p>Start it from the <a href="${esc(dashboard)}">Ground Control dashboard</a> or run <code>gctl start ${esc(id)}</code>.</p></main>`;
 }
 
 function unknownPage(dashboard: string): string {
   return `<!doctype html><meta charset="utf-8"><title>No such project</title>
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}a{color:#7aa2ff}</style>
-<main style="text-align:center"><h1 style="font-weight:600;font-size:20px">No Devdock project at {http.request.host}</h1>
+<main style="text-align:center"><h1 style="font-weight:600;font-size:20px">No Ground Control project at {http.request.host}</h1>
 <p><a href="${esc(dashboard)}">Open the dashboard</a></p></main>`;
 }
 
 /** Build the complete Caddy JSON config from the registry (§8). Pure; snapshot-tested. */
 /**
- * Caddy force-closes WebSockets on every config reload, and Devdock reloads
+ * Caddy force-closes WebSockets on every config reload, and Ground Control reloads
  * whenever a project starts, stops or is enabled. Without a delay the dashboard
  * drops its live connection and dev servers' HMR sockets reconnect (often
  * reloading the page) each time anything changes.
@@ -99,7 +99,7 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
         {
           handler: "reverse_proxy",
           upstreams: [{ dial: api }],
-          headers: { request: { set: { Host: [DASHBOARD_HOST(i.tld)], "X-Devdock-Wake": [r.id] } } },
+          headers: { request: { set: { Host: [DASHBOARD_HOST(i.tld)], "X-Groundcontrol-Wake": [r.id] } } },
         },
       ];
     } else {
@@ -138,9 +138,9 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
     listen: bind(port),
     routes,
     // The dashboard's WebSocket URL carries the token; keep it out of the access log.
-    logs: { default_logger_name: "devdock", skip_hosts: [DASHBOARD_HOST(i.tld)] },
+    logs: { default_logger_name: "groundcontrol", skip_hosts: [DASHBOARD_HOST(i.tld)] },
   };
-  const servers: Record<string, unknown> = { devdock: server };
+  const servers: Record<string, unknown> = { groundcontrol: server };
   if (!i.https) server.automatic_https = { disable: true };
   else {
     // Caddy's automatic redirect server would bind every interface; use our own loopback one.
@@ -149,7 +149,7 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
     // (all signed by the same local CA, so trusting the CA once covers new projects too).
     server.automatic_https = { disable_redirects: true, skip_certificates: [`*.${i.tld}`] };
     const target = `https://{http.request.host}${i.httpsPort === 443 ? "" : `:${i.httpsPort}`}{http.request.uri}`;
-    servers["devdock-redirect"] = {
+    servers["groundcontrol-redirect"] = {
       listen: bind(i.httpPort),
       automatic_https: { disable: true },
       routes: [guard, { handle: [{ handler: "static_response", status_code: 308, headers: { Location: [target] } }] }],
@@ -161,7 +161,7 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
   };
   if (i.https) {
     apps.tls = { automation: { policies: [{ subjects: allHosts, issuers: [{ module: "internal" }], on_demand: false }] } };
-    // Never prompt for sudo from the daemon; `devdock trust` runs `caddy trust` interactively.
+    // Never prompt for sudo from the daemon; `gctl trust` runs `caddy trust` interactively.
     apps.pki = { certificate_authorities: { local: { install_trust: false } } };
   }
 
@@ -171,11 +171,11 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
     storage: { module: "file_system", root: i.dataDir },
     logging: {
       logs: {
-        default: { level: "WARN", exclude: ["http.log.access.devdock"] },
+        default: { level: "WARN", exclude: ["http.log.access.groundcontrol"] },
         access: {
           writer: { output: "file", filename: i.accessLog, roll_size_mb: 10, roll_keep: 2 },
           encoder: { format: "json" },
-          include: ["http.log.access.devdock"],
+          include: ["http.log.access.groundcontrol"],
         },
       },
     },
@@ -260,7 +260,7 @@ export class ProxyManager {
     return p.http !== i.httpPort || (i.https && p.https !== i.httpsPort);
   }
 
-  /** Make sure the supervised devdock-caddy process exists and answers on its admin API. */
+  /** Make sure the supervised groundcontrol-caddy process exists and answers on its admin API. */
   async ensureRunning(caddyPath: string | null, userPath: string): Promise<void> {
     this.#caddyPath = caddyPath;
     this.#userPath = userPath;
@@ -323,7 +323,7 @@ export class ProxyManager {
         await this.ensureRunning(this.#caddyPath, this.#userPath);
         await this.push();
       } else if (!loaded) {
-        this.log.warn("Caddy is running without Devdock's routes (restarted?); pushing the config again");
+        this.log.warn("Caddy is running without Ground Control's routes (restarted?); pushing the config again");
         this.#active = null; // it booted with the admin API only, so it holds no ports
         await this.push();
       } else if (this.#onFallback() && Date.now() - this.#lastPreferredTry > PREFERRED_RETRY_MS) {
@@ -339,7 +339,7 @@ export class ProxyManager {
   /** true: our server is loaded; false: Caddy is up without it; null: admin API is down. */
   async #serverLoaded(): Promise<boolean | null> {
     try {
-      const res = await fetch(`http://${CADDY_ADMIN}/config/apps/http/servers/devdock`, { headers: ADMIN_HEADERS, signal: AbortSignal.timeout(2000) });
+      const res = await fetch(`http://${CADDY_ADMIN}/config/apps/http/servers/groundcontrol`, { headers: ADMIN_HEADERS, signal: AbortSignal.timeout(2000) });
       if (!res.ok) return res.status === 404 || res.status === 400 ? false : null;
       const body = (await res.text()).trim();
       return body !== "" && body !== "null";
@@ -530,7 +530,7 @@ export class ProxyManager {
         const dirs = ["/usr/local/share/ca-certificates", "/etc/pki/ca-trust/source/anchors", "/etc/ca-certificates/trust-source/anchors"];
         this.#status.trusted = dirs.some((d) => {
           try {
-            return fs.readdirSync(d).some((f) => /caddy|devdock/i.test(f));
+            return fs.readdirSync(d).some((f) => /caddy|groundcontrol/i.test(f));
           } catch {
             return false;
           }
@@ -558,7 +558,7 @@ export class ProxyManager {
         ok: false,
         trusted: await this.checkTrust(),
         error: "Trusting needs root on Linux",
-        manual: "devdock trust",
+        manual: "gctl trust",
       };
     }
     const keychain = path.join(process.env.HOME ?? "", "Library", "Keychains", "login.keychain-db");
@@ -572,11 +572,11 @@ export class ProxyManager {
         ok: false,
         trusted: await this.checkTrust(),
         error: denied ? "The macOS approval was cancelled" : `Couldn't add the certificate: ${msg.trim().split("\n").pop()}`,
-        manual: "devdock trust",
+        manual: "gctl trust",
       };
     }
     const trusted = await this.checkTrust();
-    return trusted ? { ok: true, trusted } : { ok: false, trusted, error: "The certificate was added but macOS still doesn't trust it", manual: "devdock trust" };
+    return trusted ? { ok: true, trusted } : { ok: false, trusted, error: "The certificate was added but macOS still doesn't trust it", manual: "gctl trust" };
   }
 
   /** Base URL for a hostname, including the port when it isn't the default. */

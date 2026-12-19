@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ProjectView } from "@devdock/shared";
+import type { ProjectView } from "@groundcontrol/shared";
 import {
   activateProfile,
   checkProject,
@@ -224,8 +224,8 @@ function Palette() {
           autoFocus
           role="combobox"
           aria-expanded
-          aria-controls="dd-palette-list"
-          aria-activedescendant={results[index] ? `dd-cmd-${index}` : undefined}
+          aria-controls="gc-palette-list"
+          aria-activedescendant={results[index] ? `gc-cmd-${index}` : undefined}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -247,7 +247,7 @@ function Palette() {
           placeholder="Type a project or command…  e.g. “start blog”, “activate work”"
           className="h-12 w-full border-b border-line bg-transparent px-4 text-[14px] placeholder:text-faint focus:outline-none"
         />
-        <div ref={listRef} id="dd-palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-1.5">
+        <div ref={listRef} id="gc-palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-1.5">
           {results.length === 0 && <div className="px-3 py-6 text-center text-muted">No matches</div>}
           {results.map((c, i) => {
             const header = !query.trim() && c.section !== lastSection ? c.section : null;
@@ -258,7 +258,7 @@ function Palette() {
               <div key={c.id}>
                 {header && <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase">{header}</div>}
                 <button
-                  id={`dd-cmd-${i}`}
+                  id={`gc-cmd-${i}`}
                   role="option"
                   aria-selected={i === index}
                   tabIndex={-1}

@@ -32,8 +32,8 @@ let apiApp: import("../src/app.js").App;
   const remoteEnv = { incoming: { socket: { remoteAddress: "192.168.1.20" } } } as never;
 
   beforeAll(async () => {
-    dir = tmp("devdock-api-");
-    const paths = resolvePaths({ HOME: dir, DEVDOCK_CONFIG_DIR: path.join(dir, "cfg"), DEVDOCK_STATE_DIR: path.join(dir, "state") });
+    dir = tmp("groundcontrol-api-");
+    const paths = resolvePaths({ HOME: dir, GROUNDCONTROL_CONFIG_DIR: path.join(dir, "cfg"), GROUNDCONTROL_STATE_DIR: path.join(dir, "state") });
     const config = new ConfigStore(paths.configFile);
     config.load();
     const db = openDb(":memory:");
@@ -64,7 +64,7 @@ let apiApp: import("../src/app.js").App;
   it("refuses lifecycle changes until the runtime has re-adopted the supervisor's processes", async () => {
     const stop = await api.request("/api/v1/projects/blog/stop", { method: "POST", headers: { host: "127.0.0.1:7777", ...auth() } }, env);
     expect(stop.status).toBe(503);
-    expect((await stop.json()).error).toBe("Devdock core is starting");
+    expect((await stop.json()).error).toBe("Ground Control core is starting");
     const health = await api.request("/api/v1/health", { headers: { host: "127.0.0.1:7777", ...auth() } }, env);
     expect(health.status).toBe(200);
     // The project list waits briefly for adoption instead of showing everything stopped.
@@ -109,7 +109,7 @@ let apiApp: import("../src/app.js").App;
   it("allows the dashboard origin", async () => {
     const res = await api.request(
       "/api/v1/scan",
-      { method: "POST", headers: { host: "devdock.localhost", origin: "https://devdock.localhost", ...auth() } },
+      { method: "POST", headers: { host: "groundcontrol.localhost", origin: "https://groundcontrol.localhost", ...auth() } },
       env,
     );
     expect(res.status).toBe(200);
@@ -123,7 +123,7 @@ let apiApp: import("../src/app.js").App;
   it("refuses config changes over MCP and unconfirmed custom commands", async () => {
     const mcp = await api.request(
       "/api/v1/projects/blog",
-      { method: "PATCH", headers: { host: "127.0.0.1:7777", "x-devdock-source": "mcp", "content-type": "application/json", ...auth() }, body: JSON.stringify({ port: 4200 }) },
+      { method: "PATCH", headers: { host: "127.0.0.1:7777", "x-groundcontrol-source": "mcp", "content-type": "application/json", ...auth() }, body: JSON.stringify({ port: 4200 }) },
       env,
     );
     expect(mcp.status).toBe(403);
@@ -155,7 +155,7 @@ let apiApp: import("../src/app.js").App;
     apiApp.registry.update("blog", { status: "enabled" });
     try {
       const wake = (q: string, h: Record<string, string>) =>
-        api.request(`/wake/blog${q}`, { headers: { host: "devdock.localhost", "x-devdock-wake": "blog", ...h } }, env);
+        api.request(`/wake/blog${q}`, { headers: { host: "groundcontrol.localhost", "x-groundcontrol-wake": "blog", ...h } }, env);
       // <img src="https://blog.localhost/"> on some other site.
       await wake("/", { "sec-fetch-dest": "image", "sec-fetch-mode": "no-cors", "sec-fetch-site": "cross-site" });
       expect(started).toEqual([]);
@@ -168,13 +168,13 @@ let apiApp: import("../src/app.js").App;
 
       apiApp.registry.kvSet("stoppedByUser:blog", "1");
       // Stopped on purpose: a cross-site navigation or a script can't force it back on.
-      const cross = await wake("/?__devdock_start=1", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site" });
+      const cross = await wake("/?__gc_start=1", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site" });
       expect(cross.status).toBe(503);
       expect(await cross.text()).toContain("is stopped");
-      await wake("/?__devdock_start=1", {});
+      await wake("/?__gc_start=1", {});
       expect(started).toEqual([]);
       // The Start button on the stopped page itself does.
-      await wake("/?__devdock_start=1", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin" });
+      await wake("/?__gc_start=1", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin" });
       expect(started).toEqual(["start blog"]);
     } finally {
       delete rt.start;
@@ -242,7 +242,7 @@ let apiApp: import("../src/app.js").App;
     expect(detail.overrides.groups).toEqual(["personal"]); // config.yaml block moved with it
     const bad = await api.request(
       "/api/v1/projects/my-blog/rename",
-      { method: "POST", headers: { host: "127.0.0.1:7777", "content-type": "application/json", ...auth() }, body: JSON.stringify({ to: "devdock" }) },
+      { method: "POST", headers: { host: "127.0.0.1:7777", "content-type": "application/json", ...auth() }, body: JSON.stringify({ to: "groundcontrol" }) },
       env,
     );
     expect(bad.status).toBe(400);
@@ -284,7 +284,7 @@ let apiApp: import("../src/app.js").App;
   });
 
   it("trusts the HTTPS CA only for humans, and explains when there's no CA yet", async () => {
-    const mcp = await api.request("/api/v1/https/trust", { method: "POST", headers: { host: "127.0.0.1:7777", "x-devdock-source": "mcp", ...auth() } }, env);
+    const mcp = await api.request("/api/v1/https/trust", { method: "POST", headers: { host: "127.0.0.1:7777", "x-groundcontrol-source": "mcp", ...auth() } }, env);
     expect(mcp.status).toBe(403);
     const res = await api.request("/api/v1/https/trust", { method: "POST", headers: { host: "127.0.0.1:7777", ...auth() } }, env);
     expect(res.status).toBe(409);
@@ -310,7 +310,7 @@ describe("Scanner (§6)", () => {
   let cfgFile: string;
 
   beforeEach(() => {
-    root = tmp("devdock-scan-");
+    root = tmp("groundcontrol-scan-");
     cfgFile = path.join(root, "config.yaml");
     fs.writeFileSync(cfgFile, `settings:\n  scanRoots: ["${root}/code"]\n  scanDepth: 3\n`);
     const config = new ConfigStore(cfgFile);
@@ -437,7 +437,7 @@ describe("Scanner (§6)", () => {
 
 describe("Idle policy (§9)", () => {
   it("is idle only when running and inactive longer than the threshold", () => {
-    const cfg = path.join(tmp("devdock-idle-"), "config.yaml");
+    const cfg = path.join(tmp("groundcontrol-idle-"), "config.yaml");
     fs.writeFileSync(cfg, "settings:\n  idle:\n    thresholdHours: 1\n");
     const config = new ConfigStore(cfg);
     config.load();

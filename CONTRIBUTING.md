@@ -1,4 +1,4 @@
-# Contributing to Devdock
+# Contributing to Ground Control
 
 Thanks for helping. Bug reports, framework detectors and small, focused PRs are the most useful contributions. For anything bigger, please open an issue first so we can agree on the approach.
 
@@ -20,15 +20,15 @@ Useful while developing:
 pnpm build:ts                    # just the TypeScript packages (shared, core, cli, mcp)
 pnpm typecheck
 pnpm vitest packages/core/test/app.test.ts   # one file, in watch mode
-DEVDOCK_STOP_LOOPS=50 pnpm -s vitest run     # full stop/port-free acceptance loop
+GROUNDCONTROL_STOP_LOOPS=50 pnpm -s vitest run     # full stop/port-free acceptance loop
 
-scripts/sandbox.sh up            # isolated Devdock on :7790 with a fake projects folder
-eval "$(scripts/sandbox.sh env)" # point `devdock` / `devdock-mcp` at the sandbox
+scripts/sandbox.sh up            # isolated Ground Control on :7790 with a fake projects folder
+eval "$(scripts/sandbox.sh env)" # point `groundcontrol` / `groundcontrol-mcp` at the sandbox
 scripts/sandbox.sh down          # stop it and delete everything
 
-pnpm --filter @devdock/web dev   # dashboard with HMR; proxies /api to core on :7777
+pnpm --filter @groundcontrol/web dev   # dashboard with HMR; proxies /api to core on :7777
                                  # open it with ?mock=1 to use fake data, no core needed
-pnpm --filter @devdock/tray dev  # tray app (needs Rust; `pnpm --filter @devdock/tray mock-core` fakes core)
+pnpm --filter @groundcontrol/tray dev  # tray app (needs Rust; `pnpm --filter @groundcontrol/tray mock-core` fakes core)
 ```
 
 **Use the sandbox, not your real install.** The sandbox gets its own config, state, API port, Caddy admin port and port range, so tests and experiments never touch the projects you actually run.
@@ -42,8 +42,8 @@ packages/
             runtime/supervisor, port detection, metrics, Caddy ProxyManager, idle/wake
     src/project/   detection: detect.ts (Node), nonnode.ts (Python, Rojo), command.ts, envfiles.ts, worktree.ts
     test/          vitest suites (unit + integration)
-  cli/      the `devdock` command (commander), including `setup` and `doctor`
-  mcp/      `devdock-mcp`, the MCP server for coding agents
+  cli/      the `groundcontrol` command (commander), including `setup` and `doctor`
+  mcp/      `groundcontrol-mcp`, the MCP server for coding agents
   web/      React + Vite + Tailwind dashboard (src/mock = fake data for ?mock=1)
   tray/     Tauri v2 menu-bar app (Rust in src-tauri/)
 fixtures/   fake dev servers used by tests and the sandbox (crasher, port-ignorer, child-spawner, …)
@@ -59,8 +59,8 @@ docs/       architecture, status and known limitations
 - **Comments explain *why*, not what.** Leave a comment for a non-obvious constraint, such as a platform quirk, a race, a security check or a browser behaviour. References like `§15` point to sections of the original design doc; keep them when you edit nearby code.
 - **Security checks stay in the API layer** (`packages/core/src/api.ts`). Any new mutating endpoint must decide whether MCP (`sourceOf(c) === "mcp"`) may call it, and whether it needs a confirmation. Update [SECURITY.md](SECURITY.md) when this behaviour changes.
 - **Don't add dependencies lightly.** Production dependencies must be MIT/ISC/BSD/Apache-2.0-compatible.
-- **Tests live in `packages/<pkg>/test/*.test.ts`** and run from the root with vitest. Prefer fast unit tests (parsers, detectors, config). Integration tests that start processes should use `fixtures/` and temporary directories (`DEVDOCK_CONFIG_DIR`, `DEVDOCK_STATE_DIR`), and must clean up after themselves.
-- **User-facing text is plain and specific.** Error messages say what went wrong and what to do next ("port 4101 belongs to Devdock project "blog"; stop it instead").
+- **Tests live in `packages/<pkg>/test/*.test.ts`** and run from the root with vitest. Prefer fast unit tests (parsers, detectors, config). Integration tests that start processes should use `fixtures/` and temporary directories (`GROUNDCONTROL_CONFIG_DIR`, `GROUNDCONTROL_STATE_DIR`), and must clean up after themselves.
+- **User-facing text is plain and specific.** Error messages say what went wrong and what to do next ("port 4101 belongs to Ground Control project "blog"; stop it instead").
 - CLI commands that print data should support `--json`. Exit codes: 0 ok, 1 failed, 2 usage error.
 
 ## Adding a framework detector

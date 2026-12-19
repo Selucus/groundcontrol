@@ -1,8 +1,8 @@
 /**
  * In-memory fake of the core API for `?mock=1`. Implements the same surface the UI
- * uses from DevdockClient, plus a fake WebSocket that streams status, metrics and logs.
+ * uses from GroundControlClient, plus a fake WebSocket that streams status, metrics and logs.
  */
-import { ApiError } from "@devdock/shared/client";
+import { ApiError } from "@groundcontrol/shared/client";
 import type {
   EventRecord,
   HealthInfo,
@@ -16,7 +16,7 @@ import type {
   StartResult,
   Totals,
   WsServerMessage,
-} from "@devdock/shared";
+} from "@groundcontrol/shared";
 import type { Api, SocketLike } from "../lib/api";
 
 const MB = 1024 * 1024;
@@ -422,7 +422,7 @@ export class MockClient implements Api {
       ],
       activeProfile: this.#activeProfile,
       idleThresholdHours: 24,
-      dashboardUrl: "https://devdock.localhost",
+      dashboardUrl: "https://groundcontrol.localhost",
       rssBytes: 74 * MB,
       platform: "darwin",
     };
@@ -684,9 +684,9 @@ export class MockClient implements Api {
       { port: 3000, address: "*", pid: 9931, command: "node", cwd: "/Users/dev/Downloads/some-demo", projectId: null, kind: "other" },
       // A second dev server started by hand inside a managed project's folder.
       { port: 5180, address: "127.0.0.1", pid: 9944, command: "node", cwd: "/Users/dev/projects/blog", projectId: null, kind: "other" },
-      { port: 7777, address: "127.0.0.1", pid: 4242, command: "node", cwd: "/Users/dev/.local/share/devdock", projectId: null, kind: "devdock-core" },
-      { port: 8443, address: "*", pid: 4301, command: "caddy", cwd: null, projectId: null, kind: "devdock-proxy" },
-      { port: 8190, address: "*", pid: 4301, command: "caddy", cwd: null, projectId: null, kind: "devdock-proxy" },
+      { port: 7777, address: "127.0.0.1", pid: 4242, command: "node", cwd: "/Users/dev/.local/share/groundcontrol", projectId: null, kind: "groundcontrol-core" },
+      { port: 8443, address: "*", pid: 4301, command: "caddy", cwd: null, projectId: null, kind: "groundcontrol-proxy" },
+      { port: 8190, address: "*", pid: 4301, command: "caddy", cwd: null, projectId: null, kind: "groundcontrol-proxy" },
       { port: 5000, address: "*", pid: 512, command: "ControlCenter", cwd: null, projectId: null, kind: "system" },
       { port: 7000, address: "*", pid: 512, command: "ControlCenter", cwd: null, projectId: null, kind: "system" },
       { port: 49152, address: "*", pid: 388, command: "rapportd", cwd: null, projectId: null, kind: "system" },

@@ -29,7 +29,7 @@ export async function userShellPath(shell: string): Promise<string> {
   try {
     const { stdout } = await exec(shell, ["-ilc", 'printf "__DDPATH__%s__DDPATH__" "$PATH"'], {
       timeout: 8000,
-      env: { ...process.env, DEVDOCK_PROBE: "1" },
+      env: { ...process.env, GROUNDCONTROL_PROBE: "1" },
     });
     fromShell = /__DDPATH__(.*)__DDPATH__/s.exec(stdout)?.[1] ?? "";
   } catch {
@@ -84,7 +84,7 @@ export function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   for (const [k, v] of Object.entries(env)) {
     if (v === undefined) continue;
     if (k === k.toLowerCase() && /[a-z]/.test(k) && !keep.has(k)) continue;
-    if (/^(PM2_|pm_|NODE_APP_INSTANCE|DEVDOCK_|XPC_)/.test(k) && k !== "PM2_HOME") continue;
+    if (/^(PM2_|pm_|NODE_APP_INSTANCE|GROUNDCONTROL_|XPC_)/.test(k) && k !== "PM2_HOME") continue;
     if (k === "INVOCATION_ID" || k === "JOURNAL_STREAM" || k === "MANAGERPID" || k === "LISTEN_PID" || k === "LISTEN_FDS") continue;
     out[k] = v;
   }

@@ -1,5 +1,5 @@
-import type { StartResult, PortConflict } from "@devdock/shared";
-import { ApiError, DevdockClient } from "@devdock/shared/client";
+import type { StartResult, PortConflict } from "@groundcontrol/shared";
+import { ApiError, GroundControlClient } from "@groundcontrol/shared/client";
 
 /** Every client method the UI uses. The mock implements the same surface. */
 export type ApiMethod =
@@ -43,7 +43,7 @@ export type ApiMethod =
   | "openTerminal"
   | "reveal";
 
-export type Api = Pick<DevdockClient, ApiMethod>;
+export type Api = Pick<GroundControlClient, ApiMethod>;
 
 /** Minimal WebSocket surface, so the mock can supply its own. */
 export interface SocketLike {
@@ -62,10 +62,10 @@ export interface Backend {
 }
 
 function readToken(): string {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="devdock-token"]');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="groundcontrol-token"]');
   const fromMeta = meta?.content?.trim();
   if (fromMeta) return fromMeta;
-  return import.meta.env.VITE_DEVDOCK_TOKEN ?? "";
+  return import.meta.env.VITE_GROUNDCONTROL_TOKEN ?? "";
 }
 
 export let backend: Backend;
@@ -79,7 +79,7 @@ export async function initBackend(): Promise<void> {
     const m = new MockClient();
     backend = { api: m, openSocket: () => m.openSocket(), mock: true };
   } else {
-    const client = new DevdockClient({ baseUrl: window.location.origin, token: readToken(), source: "ui" });
+    const client = new GroundControlClient({ baseUrl: window.location.origin, token: readToken(), source: "ui" });
     backend = { api: client, openSocket: () => new WebSocket(client.wsUrl()), mock: false };
   }
   api = backend.api;

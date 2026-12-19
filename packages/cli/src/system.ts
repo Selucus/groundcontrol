@@ -2,12 +2,12 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { suggestScanRoots } from "@devdock/core/light";
+import { suggestScanRoots } from "@groundcontrol/core/light";
 import { fileURLToPath } from "node:url";
 
 /** Paths to the core daemon and MCP server entry points. */
 export function bundled(): { daemon: string; mcp: string } {
-  const corePkg = fileURLToPath(import.meta.resolve("@devdock/core/package.json"));
+  const corePkg = fileURLToPath(import.meta.resolve("@groundcontrol/core/package.json"));
   const here = path.dirname(fileURLToPath(import.meta.url));
   return {
     daemon: path.join(path.dirname(corePkg), "dist", "daemon.js"),

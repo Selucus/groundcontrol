@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    devdock_tray_lib::run()
+    groundcontrol_tray_lib::run()
 }

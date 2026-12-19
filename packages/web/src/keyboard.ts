@@ -35,7 +35,7 @@ export function useKeyboard(): void {
       const ids = visibleIds();
       if (ids.length) useStore.setState({ selectedId: ids[0]! });
     };
-    window.addEventListener("devdock:select-first", onSelectFirst);
+    window.addEventListener("groundcontrol:select-first", onSelectFirst);
 
     const onKey = (e: KeyboardEvent) => {
       const s = useStore.getState();
@@ -59,7 +59,7 @@ export function useKeyboard(): void {
 
       if (e.key === "/") {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent("devdock:focus-search"));
+        window.dispatchEvent(new CustomEvent("groundcontrol:focus-search"));
         return;
       }
       if (s.view !== "projects") return;
@@ -102,7 +102,7 @@ export function useKeyboard(): void {
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("devdock:select-first", onSelectFirst);
+      window.removeEventListener("groundcontrol:select-first", onSelectFirst);
     };
   }, []);
 }

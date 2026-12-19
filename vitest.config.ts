@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "@devdock/shared": fileURLToPath(new URL("./packages/shared/src/index.ts", import.meta.url)),
+      "@groundcontrol/shared": fileURLToPath(new URL("./packages/shared/src/index.ts", import.meta.url)),
     },
   },
   test: {

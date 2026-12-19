@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import type { LogLine } from "@devdock/shared";
+import type { LogLine } from "@groundcontrol/shared";
 import { stripAnsi } from "./project/command.js";
 
 const RING = 1000;
@@ -87,9 +87,9 @@ export class LogService extends EventEmitter<LogServiceEvents> {
     }
   }
 
-  /** Add a synthetic line (e.g. "[devdock] starting: pnpm run dev"). */
+  /** Add a synthetic line (e.g. "[groundcontrol] starting: pnpm run dev"). */
   note(projectId: string, line: string): void {
-    this.#push({ projectId, stream: "out", line: `\x1b[2m[devdock] ${line}\x1b[0m`, ts: Date.now() });
+    this.#push({ projectId, stream: "out", line: `\x1b[2m[groundcontrol] ${line}\x1b[0m`, ts: Date.now() });
   }
 
   #push(l: LogLine): void {

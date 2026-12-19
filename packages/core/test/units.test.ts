@@ -88,7 +88,7 @@ describe("script and framework detection", () => {
 
 describe("filesystem detection", () => {
   let dir: string;
-  beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "devdock-detect-"))));
+  beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-detect-"))));
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   it("detects the package manager from lockfiles, walking up to a monorepo root", () => {
@@ -161,7 +161,7 @@ describe("command building", () => {
 
 describe("environment cleaning", () => {
   it("drops process-manager-injected lowercase vars but keeps proxies", () => {
-    const env = cleanEnv({ PATH: "/bin", pm_id: "3", name: "devdock-core", status: "online", https_proxy: "x", PM2_USAGE: "1", HOME: "/h" });
+    const env = cleanEnv({ PATH: "/bin", pm_id: "3", name: "groundcontrol-core", status: "online", https_proxy: "x", PM2_USAGE: "1", HOME: "/h" });
     expect(env).toEqual({ PATH: "/bin", https_proxy: "x", HOME: "/h" });
   });
 });
@@ -189,8 +189,8 @@ describe("Caddy config", () => {
 
   it("routes running projects to their upstream and stopped ones to the wake endpoint", () => {
     const cfg = buildCaddyConfig(input) as any;
-    const routes = cfg.apps.http.servers.devdock.routes.filter((r: any) => r.match?.[0]?.host);
-    expect(routes[0].match[0].host).toEqual(["devdock.localhost"]);
+    const routes = cfg.apps.http.servers.groundcontrol.routes.filter((r: any) => r.match?.[0]?.host);
+    expect(routes[0].match[0].host).toEqual(["groundcontrol.localhost"]);
     const api = routes.find((r: any) => r.match[0].host.includes("api.localhost"));
     expect(api.handle[0].upstreams[0].dial).toBe("[::1]:4102");
     expect(api.handle[0].headers.request.set.Host).toEqual(["[::1]:4102"]);
@@ -205,23 +205,23 @@ describe("Caddy config", () => {
   it("refuses non-loopback clients, locks the admin API and keeps the dashboard out of the access log", () => {
     const cfg = buildCaddyConfig(input) as any;
     const servers = cfg.apps.http.servers;
-    for (const srv of [servers.devdock, servers["devdock-redirect"]]) {
+    for (const srv of [servers.groundcontrol, servers["groundcontrol-redirect"]]) {
       expect(srv.routes[0]).toEqual({
         match: [{ not: [{ remote_ip: { ranges: ["127.0.0.0/8", "::1/128"] } }] }],
         handle: [{ handler: "static_response", abort: true }],
         terminal: true,
       });
     }
-    expect(servers.devdock.automatic_https).toEqual({ disable_redirects: true, skip_certificates: ["*.localhost"] });
-    expect(servers.devdock.routes[1].match[0].remote_ip.ranges).toContain("127.0.0.0/8");
-    expect(servers.devdock.logs.skip_hosts).toEqual(["devdock.localhost"]);
+    expect(servers.groundcontrol.automatic_https).toEqual({ disable_redirects: true, skip_certificates: ["*.localhost"] });
+    expect(servers.groundcontrol.routes[1].match[0].remote_ip.ranges).toContain("127.0.0.0/8");
+    expect(servers.groundcontrol.logs.skip_hosts).toEqual(["groundcontrol.localhost"]);
     expect(cfg.admin.enforce_origin).toBe(true);
   });
 
   it("disables automatic HTTPS in http mode", () => {
     const cfg = buildCaddyConfig({ ...input, https: false, httpPort: 8080 }) as any;
-    expect(cfg.apps.http.servers.devdock.listen).toEqual([":8080"]);
-    expect(cfg.apps.http.servers.devdock.automatic_https).toEqual({ disable: true });
+    expect(cfg.apps.http.servers.groundcontrol.listen).toEqual([":8080"]);
+    expect(cfg.apps.http.servers.groundcontrol.automatic_https).toEqual({ disable: true });
     expect(cfg.apps.tls).toBeUndefined();
   });
 });
@@ -244,7 +244,7 @@ describe("ps snapshot", async () => {
 
 describe("monorepo child ids", () => {
   it("prefixes clashes with the monorepo root's id when given", () => {
-    expect(uniqueId("/r/devdock/packages/web", { name: "@devdock/web" }, (id) => id === "web", "devdock")).toBe("devdock-web");
+    expect(uniqueId("/r/groundcontrol/packages/web", { name: "@groundcontrol/web" }, (id) => id === "web", "groundcontrol")).toBe("groundcontrol-web");
   });
 });
 
@@ -263,12 +263,12 @@ describe("preferredId (naming with context)", async () => {
   });
   it("prefixes workspace packages with their monorepo", () => {
     const monorepo = { dir: `${root}/local-project-manager`, id: "local-project-manager" };
-    expect(preferredId({ dir: `${monorepo.dir}/packages/tray`, pkg: { name: "@devdock/tray" }, scanRoot: root, monorepo })).toBe("devdock-tray");
+    expect(preferredId({ dir: `${monorepo.dir}/packages/tray`, pkg: { name: "@groundcontrol/tray" }, scanRoot: root, monorepo })).toBe("groundcontrol-tray");
     expect(preferredId({ dir: `${monorepo.dir}/apps/web`, pkg: { name: "web" }, scanRoot: root, monorepo })).toBe("local-project-manager-web");
     expect(preferredId({ dir: `${monorepo.dir}/apps/storybook`, pkg: { name: "storybook" }, scanRoot: root, monorepo })).toBe("storybook");
   });
   it("never uses the reserved dashboard id", () => {
-    expect(uniqueId("/x/local-project-manager", { name: "devdock" }, () => false)).toBe("local-project-manager");
+    expect(uniqueId("/x/local-project-manager", { name: "groundcontrol" }, () => false)).toBe("local-project-manager");
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Devdock's process supervisor against real processes: detached spawning, adoption by
+ * Ground Control's process supervisor against real processes: detached spawning, adoption by
  * a new instance (core restart), PID-reuse safety, group kill, restart backoff, log
  * tailing and rotation.
  */
@@ -77,8 +77,8 @@ describeIf("supervisor", () => {
     const dir = tmp();
     const a = sup(dir);
     await a.connect();
-    await a.start(spec(dir, "dd:ticker", 'i=0; while true; do i=$((i+1)); echo "tick $i"; echo "warn $i" >&2; sleep 0.1; done'));
-    const pid = (await a.describe("dd:ticker"))!.pid;
+    await a.start(spec(dir, "gc:ticker", 'i=0; while true; do i=$((i+1)); echo "tick $i"; echo "warn $i" >&2; sleep 0.1; done'));
+    const pid = (await a.describe("gc:ticker"))!.pid;
     const seen: string[] = [];
     a.on("log", (e) => seen.push(e.data));
     await until(() => seen.join("").includes("tick 3"));
@@ -91,18 +91,18 @@ describeIf("supervisor", () => {
     const got: { stream: string; data: string }[] = [];
     b.on("log", (e) => got.push(e));
     await b.connect();
-    const p = await b.describe("dd:ticker");
+    const p = await b.describe("gc:ticker");
     expect(p).toMatchObject({ pid, status: "online" });
     // Catches up on what was written while nobody watched, then keeps streaming.
     await until(() => got.some((g) => g.stream === "err") && got.length > 3);
     const text = got.map((g) => g.data).join("");
     const nums = [...text.matchAll(/tick (\d+)/g)].map((m) => Number(m[1]));
     expect(Math.min(...nums)).toBeLessThanOrEqual(5); // nothing lost in the gap
-    const combined = fs.readFileSync(path.join(dir, "logs", "dd:ticker.all"), "utf8");
+    const combined = fs.readFileSync(path.join(dir, "logs", "gc:ticker.all"), "utf8");
     expect(combined).toContain("tick 4");
     expect(combined).toContain("warn 4");
 
-    await b.delete("dd:ticker");
+    await b.delete("gc:ticker");
     expect(isAlive(pid)).toBe(false);
   }, 20_000);
 
@@ -115,8 +115,8 @@ describeIf("supervisor", () => {
     try {
       const supDir = path.join(dir, "sup");
       fs.mkdirSync(supDir, { recursive: true });
-      // A table that claims dd:ghost is that pid, but started an hour earlier.
-      const s0 = spec(dir, "dd:ghost", "sleep 30", { autorestart: false });
+      // A table that claims gc:ghost is that pid, but started an hour earlier.
+      const s0 = spec(dir, "gc:ghost", "sleep 30", { autorestart: false });
       const rec = {
         spec: { ...s0 },
         pid: otherPid,
@@ -134,9 +134,9 @@ describeIf("supervisor", () => {
       const events: SupervisorProcEvent[] = [];
       s.on("proc", (e) => events.push(e));
       await s.connect();
-      expect(await s.describe("dd:ghost")).toMatchObject({ status: "stopped", pid: 0, exitCode: null });
+      expect(await s.describe("gc:ghost")).toMatchObject({ status: "stopped", pid: 0, exitCode: null });
       expect(events.map((e) => e.event)).toContain("exit");
-      await s.delete("dd:ghost");
+      await s.delete("gc:ghost");
       await sleep(200);
       expect(isAlive(otherPid)).toBe(true);
     } finally {
@@ -155,11 +155,11 @@ describeIf("supervisor", () => {
       sleep 300 &
       node -e "require('child_process').spawn('sleep',['301'],{detached:true,stdio:'ignore'}).unref(); setInterval(()=>{},1000)" ${marker} &
       while true; do sleep 1; done`;
-    await s.start(spec(dir, "dd:stubborn", script, { killTimeoutMs: 800 }));
-    const pid = (await s.describe("dd:stubborn"))!.pid;
+    await s.start(spec(dir, "gc:stubborn", script, { killTimeoutMs: 800 }));
+    const pid = (await s.describe("gc:stubborn"))!.pid;
     await until(() => pidsWith(marker).length > 0);
     const t0 = Date.now();
-    await s.delete("dd:stubborn");
+    await s.delete("gc:stubborn");
     const took = Date.now() - t0;
     expect(took).toBeGreaterThanOrEqual(700); // waited for the grace period
     expect(took).toBeLessThan(4000);
@@ -183,8 +183,8 @@ describeIf("supervisor", () => {
     await s.connect();
     const events: (SupervisorProcEvent & { t: number })[] = [];
     s.on("proc", (e) => events.push({ ...e, t: Date.now() }));
-    await s.start(spec(dir, "dd:crash", "echo boom; exit 3", { restartDelayMs: 100, maxRestarts: 3 }));
-    await until(async () => (await s.describe("dd:crash"))?.status === "errored", 8000);
+    await s.start(spec(dir, "gc:crash", "echo boom; exit 3", { restartDelayMs: 100, maxRestarts: 3 }));
+    await until(async () => (await s.describe("gc:crash"))?.status === "errored", 8000);
     const exits = events.filter((e) => e.event === "exit");
     const onlines = events.filter((e) => e.event === "online");
     expect(exits).toHaveLength(4); // 1 start + 3 restarts
@@ -195,7 +195,7 @@ describeIf("supervisor", () => {
     expect(gaps[0]).toBeGreaterThanOrEqual(90);
     expect(gaps[1]).toBeGreaterThan(gaps[0]! + 20);
     expect(gaps[2]).toBeGreaterThan(gaps[1]! + 30);
-    const p = await s.describe("dd:crash");
+    const p = await s.describe("gc:crash");
     expect(p).toMatchObject({ restarts: 3, exitCode: 3, pid: 0 });
   }, 15_000);
 
@@ -203,27 +203,27 @@ describeIf("supervisor", () => {
     const dir = tmp();
     const a = sup(dir);
     await a.connect();
-    await a.start(spec(dir, "ddjob:install:x", "sleep 1; echo done; exit 7", { autorestart: false }));
+    await a.start(spec(dir, "gcjob:install:x", "sleep 1; echo done; exit 7", { autorestart: false }));
     await a.disconnect();
     const b = sup(dir);
     const events: SupervisorProcEvent[] = [];
     b.on("proc", (e) => events.push(e));
     await b.connect();
-    expect((await b.describe("ddjob:install:x"))?.status).toBe("online");
+    expect((await b.describe("gcjob:install:x"))?.status).toBe("online");
     await until(() => events.some((e) => e.event === "exit"), 5000);
     expect(events.find((e) => e.event === "exit")).toMatchObject({ exitCode: 7 });
-    expect(await b.describe("ddjob:install:x")).toMatchObject({ status: "stopped", exitCode: 7 });
+    expect(await b.describe("gcjob:install:x")).toMatchObject({ status: "stopped", exitCode: 7 });
   }, 15_000);
 
   it("restarts a server that crashed while core was down", async () => {
     const dir = tmp();
     const a = sup(dir);
     await a.connect();
-    await a.start(spec(dir, "dd:srv", "while true; do sleep 1; done", { env: { PATH: process.env.PATH ?? "", PORT: "4567" } }));
-    const pid1 = (await a.describe("dd:srv"))!.pid;
+    await a.start(spec(dir, "gc:srv", "while true; do sleep 1; done", { env: { PATH: process.env.PATH ?? "", PORT: "4567" } }));
+    const pid1 = (await a.describe("gc:srv"))!.pid;
     await a.disconnect();
     // Its last words, written while no core is watching, then it dies.
-    fs.appendFileSync(path.join(dir, "logs", "dd:srv.err"), "fatal: out of cheese\n");
+    fs.appendFileSync(path.join(dir, "logs", "gc:srv.err"), "fatal: out of cheese\n");
     process.kill(-pid1, "SIGKILL");
     await until(() => !isAlive(pid1));
 
@@ -231,12 +231,12 @@ describeIf("supervisor", () => {
     const events: SupervisorProcEvent[] = [];
     b.on("proc", (e) => events.push(e));
     await b.connect();
-    const p = await b.describe("dd:srv");
+    const p = await b.describe("gc:srv");
     expect(p).toMatchObject({ status: "online", restarts: 1, envPort: 4567 });
     expect(p!.pid).not.toBe(pid1);
     expect(isAlive(p!.pid)).toBe(true);
     expect(events.map((e) => e.event)).toEqual(["exit", "online"]);
-    expect(fs.readFileSync(path.join(dir, "logs", "dd:srv.all"), "utf8")).toContain("fatal: out of cheese");
+    expect(fs.readFileSync(path.join(dir, "logs", "gc:srv.all"), "utf8")).toContain("fatal: out of cheese");
   }, 15_000);
 
   it("rotates large logs (copy-truncate) and keeps streaming after rotation", async () => {
@@ -246,8 +246,8 @@ describeIf("supervisor", () => {
     await s.connect();
     let text = "";
     s.on("log", (e) => (text += e.data));
-    await s.start(spec(dir, "dd:chatty", 'i=0; while true; do i=$((i+1)); echo "line $i padding-padding-padding-padding"; sleep 0.01; done'));
-    const out = path.join(dir, "logs", "dd:chatty.out");
+    await s.start(spec(dir, "gc:chatty", 'i=0; while true; do i=$((i+1)); echo "line $i padding-padding-padding-padding"; sleep 0.01; done'));
+    const out = path.join(dir, "logs", "gc:chatty.out");
     await until(() => fs.existsSync(`${out}.1`), 10_000);
     await until(() => fs.existsSync(`${out}.2`), 10_000);
     expect(fs.statSync(out).size).toBeLessThan(8000);
@@ -265,7 +265,7 @@ describeIf("supervisor", () => {
     await s.connect();
     const events: SupervisorProcEvent[] = [];
     s.on("proc", (e) => events.push(e));
-    await s.start(spec(dir, "dd:fat", "while true; do sleep 1; done", { maxMemoryBytes: 1024, restartDelayMs: 50 }));
+    await s.start(spec(dir, "gc:fat", "while true; do sleep 1; done", { maxMemoryBytes: 1024, restartDelayMs: 50 }));
     await until(() => events.some((e) => e.event === "exit" && e.reason === "memory"), 5000);
     await until(() => events.filter((e) => e.event === "online").length >= 2, 5000);
   }, 15_000);

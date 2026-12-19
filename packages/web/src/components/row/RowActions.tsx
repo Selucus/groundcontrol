@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ProjectView, RunStatus } from "@devdock/shared";
+import type { ProjectView, RunStatus } from "@groundcontrol/shared";
 import {
   checkProject,
   copyUrl,

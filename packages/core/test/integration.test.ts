@@ -1,6 +1,6 @@
 /**
  * Integration tests against the real supervisor (real processes) in a private state dir (§17).
- * Set DEVDOCK_STOP_LOOPS=50 to run the acceptance-criterion stop loop in full.
+ * Set GROUNDCONTROL_STOP_LOOPS=50 to run the acceptance-criterion stop loop in full.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ import pino from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "ddi-"));
-const LOOPS = Number(process.env.DEVDOCK_STOP_LOOPS ?? 5);
+const LOOPS = Number(process.env.GROUNDCONTROL_STOP_LOOPS ?? 5);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(here, "../../../fixtures");
 const log = pino({ level: process.env.DEBUG ? "debug" : "silent" });
@@ -73,7 +73,7 @@ describeIf("runtime with the real supervisor", () => {
       openDb: (await import("../src/db/index.js")).openDb,
       platform: (await import("../src/platform/index.js")).platform,
     };
-    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-int-")));
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-int-")));
     fs.cpSync(FIXTURES, dir, { recursive: true });
     const cfg = path.join(dir, "config.yaml");
     fs.writeFileSync(
@@ -135,7 +135,7 @@ describeIf("runtime with the real supervisor", () => {
       runtime.start("simple-server", {}),
     ]);
     expect(results.every((r) => r.ok)).toBe(true);
-    const procs = (await bridge.list()).filter((p) => p.name === "dd:simple-server");
+    const procs = (await bridge.list()).filter((p) => p.name === "gc:simple-server");
     expect(procs).toHaveLength(1);
     expect(registry.runs("simple-server").filter((r) => r.stoppedAt === null)).toHaveLength(1);
     await runtime.stop("simple-server", "user");
@@ -148,7 +148,7 @@ describeIf("runtime with the real supervisor", () => {
     await starting;
     await new Promise((r) => setTimeout(r, 1500));
     expect(runtime.state("simple-server").status).toBe("stopped");
-    expect((await bridge.list()).find((p) => p.name === "dd:simple-server")).toBeUndefined();
+    expect((await bridge.list()).find((p) => p.name === "gc:simple-server")).toBeUndefined();
     expect(listening(registry.get("simple-server")!.assignedPort!)).toBe(false);
   }, 60_000);
 
@@ -192,7 +192,7 @@ describeIf("runtime with the real supervisor", () => {
     for (let i = 0; i < 120 && runtime.state("crasher").status !== "crashed"; i++) await new Promise((res) => setTimeout(res, 500));
     expect(runtime.state("crasher").status).toBe("crashed");
     expect(registry.events({ projectId: "crasher", types: ["crash"] })).toHaveLength(1);
-    expect((await bridge.list()).find((p) => p.name === "dd:crasher")).toBeUndefined();
+    expect((await bridge.list()).find((p) => p.name === "gc:crasher")).toBeUndefined();
   }, 120_000);
 
   it("waits for slow starters", async () => {

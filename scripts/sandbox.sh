@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Run an isolated Devdock (own config, state, process table, Caddy and API port)
+# Run an isolated Ground Control (own config, state, process table, Caddy and API port)
 # against a fake ~/projects folder built from fixtures/. Never touches your real
-# install, and never installs a login service: DEVDOCK_STATE_DIR makes
-# `devdock core start` use pidfile mode.
+# install, and never installs a login service: GROUNDCONTROL_STATE_DIR makes
+# `gctl core start` use pidfile mode.
 #
 #   scripts/sandbox.sh up      # build the fake projects and start core on :7790
-#   scripts/sandbox.sh env     # print exports so `devdock`/`devdock-mcp` talk to the sandbox
+#   scripts/sandbox.sh env     # print exports so `groundcontrol`/`groundcontrol-mcp` talk to the sandbox
 #   scripts/sandbox.sh restart # restart the sandbox core (dev servers keep running)
 #   scripts/sandbox.sh down    # stop core, every dev server and Caddy; delete the sandbox
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-SB="${DEVDOCK_SANDBOX:-/tmp/dds}"
-API_PORT="${DEVDOCK_SANDBOX_PORT:-7790}"
+SB="${GROUNDCONTROL_SANDBOX:-/tmp/gcs}"
+API_PORT="${GROUNDCONTROL_SANDBOX_PORT:-7790}"
 N=$((API_PORT - 7790))                       # offset so several sandboxes can run side by side
 HTTP_PORT=$((8190 + N)); HTTPS_PORT=$((8543 + N)); ADMIN="localhost:$((2090 + N))"
 RANGE_LO=$((4400 + N * 100)); RANGE_HI=$((RANGE_LO + 99))
-export DEVDOCK_CONFIG_DIR="$SB/cfg" DEVDOCK_STATE_DIR="$SB/state" DEVDOCK_SERVICE=pidfile \
-  DEVDOCK_CADDY_ADMIN="$ADMIN" DEVDOCK_API_PORT="$API_PORT"
-DEVDOCK=(node "$REPO/packages/cli/dist/index.js")
+export GROUNDCONTROL_CONFIG_DIR="$SB/cfg" GROUNDCONTROL_STATE_DIR="$SB/state" GROUNDCONTROL_SERVICE=pidfile \
+  GROUNDCONTROL_CADDY_ADMIN="$ADMIN" GROUNDCONTROL_API_PORT="$API_PORT"
+GROUNDCONTROL=(node "$REPO/packages/cli/dist/index.js")
 
 mkpkg() { # dir name script [deps-json]
   mkdir -p "$1"
@@ -71,24 +71,24 @@ profiles:
     groups: [work]
     exclusive: true
 YAML
-  "${DEVDOCK[@]}" core start
+  "${GROUNDCONTROL[@]}" core start
   echo "Sandbox dashboard: http://127.0.0.1:$API_PORT/   (projects via http://<id>.localhost:$HTTP_PORT)"
   echo "Projects folder:   $P"
-  echo "CLI/MCP:           eval \"\$($0 env)\"   then: devdock ls --all"
+  echo "CLI/MCP:           eval \"\$($0 env)\"   then: gctl ls --all"
 }
 
 restart() {
-  "${DEVDOCK[@]}" core restart
+  "${GROUNDCONTROL[@]}" core restart
 }
 
 down() {
-  [ -d "$SB/state" ] && "${DEVDOCK[@]}" core stop --all || true
+  [ -d "$SB/state" ] && "${GROUNDCONTROL[@]}" core stop --all || true
   rm -rf "$SB"
   echo "sandbox removed"
 }
 
 env_() {
-  echo "export DEVDOCK_CONFIG_DIR='$SB/cfg' DEVDOCK_STATE_DIR='$SB/state' DEVDOCK_SERVICE=pidfile DEVDOCK_CADDY_ADMIN='$ADMIN' DEVDOCK_API_PORT='$API_PORT'"
+  echo "export GROUNDCONTROL_CONFIG_DIR='$SB/cfg' GROUNDCONTROL_STATE_DIR='$SB/state' GROUNDCONTROL_SERVICE=pidfile GROUNDCONTROL_CADDY_ADMIN='$ADMIN' GROUNDCONTROL_API_PORT='$API_PORT'"
 }
 
 case "${1:-}" in

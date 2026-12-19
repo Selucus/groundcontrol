@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { EventRecord, HealthInfo, MetricPoint, ProfileView, ProjectView, RunStatus, Totals } from "@devdock/shared";
+import type { EventRecord, HealthInfo, MetricPoint, ProfileView, ProjectView, RunStatus, Totals } from "@groundcontrol/shared";
 
 export const HISTORY_MS = 30 * 60 * 1000;
 
@@ -91,10 +91,10 @@ interface State {
   confirm: ConfirmState | null;
 }
 
-const THEME_KEY = "devdock.theme";
-const COLLAPSE_KEY = "devdock.collapsed";
-const RESTORE_KEY = "devdock.profileRestore";
-const SORT_KEY = "devdock.sort";
+const THEME_KEY = "groundcontrol.theme";
+const COLLAPSE_KEY = "groundcontrol.collapsed";
+const RESTORE_KEY = "groundcontrol.profileRestore";
+const SORT_KEY = "groundcontrol.sort";
 const DEFAULT_SORT: SortState = { key: "name", dir: "asc" };
 
 function load<T>(key: string, fallback: T): T {

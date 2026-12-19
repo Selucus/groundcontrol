@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ProjectView } from "@devdock/shared";
+import type { ProjectView } from "@groundcontrol/shared";
 import { api, errorMessage } from "../../lib/api";
 import { removeProject, toast, upsertProject, useStore } from "../../store";
 import { stopProject } from "../../actions";
@@ -43,7 +43,7 @@ export function RenameField({ project, autoFocus }: { project: ProjectView; auto
     <Section title="Name">
       <Field
         label="ID"
-        htmlFor="dd-set-id"
+        htmlFor="gc-set-id"
         hint={
           live ? (
             <>
@@ -60,7 +60,7 @@ export function RenameField({ project, autoFocus }: { project: ProjectView; auto
         <div className="relative flex gap-2">
           {live && <IconLock size={12} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-faint" aria-label="Locked" />}
           <input
-            id="dd-set-id"
+            id="gc-set-id"
             ref={inputRef}
             value={value}
             readOnly={live}

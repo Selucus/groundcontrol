@@ -1,4 +1,4 @@
-import type { ProjectView, RunStatus } from "@devdock/shared";
+import type { ProjectView, RunStatus } from "@groundcontrol/shared";
 
 export const STATUS_COLOR: Record<RunStatus, string> = {
   stopped: "var(--grey)",

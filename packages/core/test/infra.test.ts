@@ -7,7 +7,7 @@ import { migrations } from "../src/db/migrations.js";
 
 let dir: string;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "devdock-infra-"));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-infra-"));
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
@@ -38,7 +38,7 @@ describe("database", () => {
     const db = openDb(":memory:");
     const extra = [...migrations, "CREATE TABLE extra (x INTEGER);"];
     expect(migrate(db, extra)).toBe(extra.length);
-    expect(() => migrate(db, migrations)).toThrow(/newer than this Devdock build/);
+    expect(() => migrate(db, migrations)).toThrow(/newer than this Ground Control build/);
   });
 
   it("rolls back a failing migration", () => {
@@ -66,7 +66,7 @@ describe("logger", () => {
     log.debug("hidden at info level");
     const lines = fs.readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ msg: "hello", projectId: "blog", name: "devdock-core" });
+    expect(lines[0]).toMatchObject({ msg: "hello", projectId: "blog", name: "groundcontrol-core" });
   });
 });
 
@@ -95,13 +95,13 @@ describe("paths", () => {
     expect(expandHome("/abs/~x", "/home/me")).toBe("/abs/~x");
   });
 
-  it("follows XDG and DEVDOCK_* overrides", () => {
+  it("follows XDG and GROUNDCONTROL_* overrides", () => {
     expect(resolvePaths({ HOME: "/h" })).toMatchObject({
-      configFile: "/h/.config/devdock/config.yaml",
-      stateDb: "/h/.config/devdock/state.db",
-      coreLogFile: "/h/.local/state/devdock/logs/core.log",
+      configFile: "/h/.config/groundcontrol/config.yaml",
+      stateDb: "/h/.config/groundcontrol/state.db",
+      coreLogFile: "/h/.local/state/groundcontrol/logs/core.log",
     });
-    expect(resolvePaths({ HOME: "/h", XDG_CONFIG_HOME: "/x" }).configDir).toBe("/x/devdock");
-    expect(resolvePaths({ HOME: "/h", DEVDOCK_STATE_DIR: "/s" }).logDir).toBe("/s/logs");
+    expect(resolvePaths({ HOME: "/h", XDG_CONFIG_HOME: "/x" }).configDir).toBe("/x/groundcontrol");
+    expect(resolvePaths({ HOME: "/h", GROUNDCONTROL_STATE_DIR: "/s" }).logDir).toBe("/s/logs");
   });
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
-import type { LogLine } from "@devdock/shared";
+import type { LogLine } from "@groundcontrol/shared";
 import { subscribeLogs } from "../connection";
 import { api, errorMessage } from "../lib/api";
 import { stripAnsi } from "../lib/ansi";

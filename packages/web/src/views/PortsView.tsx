@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PortListener, ProjectView } from "@devdock/shared";
+import type { PortListener, ProjectView } from "@groundcontrol/shared";
 import { api, errorMessage } from "../lib/api";
 import { tildify, truncateMiddle } from "../lib/format";
 import { askConfirm, toast, useStore } from "../store";
@@ -12,15 +12,15 @@ const COLS = "grid-cols-[64px_minmax(72px,100px)_64px_minmax(100px,140px)_minmax
 
 const KIND_LABEL: Record<PortListener["kind"], string | null> = {
   project: null,
-  "devdock-core": "Devdock core",
-  "devdock-proxy": "Devdock proxy",
+  "groundcontrol-core": "Ground Control core",
+  "groundcontrol-proxy": "Ground Control proxy",
   system: "System",
   other: null,
 };
 
 /**
  * The managed project whose folder an unmanaged listener runs in: a dev server started by hand
- * (or left over from a terminal) next to the copy Devdock runs. Deepest folder wins.
+ * (or left over from a terminal) next to the copy Ground Control runs. Deepest folder wins.
  */
 function strayOf(l: PortListener, projects: ProjectView[]): ProjectView | undefined {
   if (l.projectId || l.kind !== "other" || !l.cwd) return undefined;
@@ -33,7 +33,7 @@ function strayOf(l: PortListener, projects: ProjectView[]): ProjectView | undefi
   return best;
 }
 
-/** Kill is only offered for processes Devdock doesn't own or depend on. */
+/** Kill is only offered for processes Ground Control doesn't own or depend on. */
 function killable(l: PortListener, project: ProjectView | undefined): boolean {
   return l.kind === "other" && !l.projectId && !project;
 }
@@ -76,7 +76,7 @@ export function PortsView() {
     const terms = q.toLowerCase().trim();
     let hidden = 0;
     const rows = (ports ?? []).filter((l) => {
-      const managed = !!l.projectId || l.kind === "project" || l.kind === "devdock-core" || l.kind === "devdock-proxy";
+      const managed = !!l.projectId || l.kind === "project" || l.kind === "groundcontrol-core" || l.kind === "groundcontrol-proxy";
       if ((onlyUnmanaged && managed) || (!showSystem && l.kind === "system")) {
         hidden++;
         return false;
@@ -91,8 +91,8 @@ export function PortsView() {
     const ok = await askConfirm({
       title: `Kill ${l.command} on port ${l.port}?`,
       body: `PID ${l.pid}${l.cwd ? `\ncwd ${tildify(l.cwd)}` : ""}\n\n${
-        stray ? `It runs in ${stray.name}'s folder but isn't the copy Devdock manages (probably started from a terminal). ` : ""
-      }This sends SIGTERM to a process Devdock doesn't manage. Unsaved work in it may be lost.`,
+        stray ? `It runs in ${stray.name}'s folder but isn't the copy Ground Control manages (probably started from a terminal). ` : ""
+      }This sends SIGTERM to a process Ground Control doesn't manage. Unsaved work in it may be lost.`,
       confirmLabel: "Kill process",
       danger: true,
     });
@@ -186,7 +186,7 @@ export function PortsView() {
                   ) : label ? (
                     <Badge tone={l.kind === "system" ? "neutral" : "accent"}>{label}</Badge>
                   ) : stray ? (
-                    <Badge tone="yellow" title={`Runs inside ${tildify(stray.path)} but isn't managed by Devdock: probably a copy started by hand.`}>
+                    <Badge tone="yellow" title={`Runs inside ${tildify(stray.path)} but isn't managed by Ground Control: probably a copy started by hand.`}>
                       stray copy of {stray.name}
                     </Badge>
                   ) : (
@@ -216,7 +216,7 @@ export function PortsView() {
       )}
       {ports && hiddenCount > 0 && (
         <p className="mx-4 -mt-3 mb-6 text-[11px] text-faint">
-          {hiddenCount} hidden ({[onlyUnmanaged && "Devdock and its projects", !showSystem && "system processes"].filter(Boolean).join(", ")}).{" "}
+          {hiddenCount} hidden ({[onlyUnmanaged && "Ground Control and its projects", !showSystem && "system processes"].filter(Boolean).join(", ")}).{" "}
           <button
             className="text-accent hover:underline"
             onClick={() => {

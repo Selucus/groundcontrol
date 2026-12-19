@@ -1,6 +1,6 @@
 //! Where to find core and how the tray behaves.
 //!
-//! Resolution order for each setting: environment variable → ~/.config/devdock/tray.json →
+//! Resolution order for each setting: environment variable → ~/.config/groundcontrol/tray.json →
 //! core's own config (config.yaml / token file) → built-in default. Re-resolved on every
 //! connection attempt, so a token written by a freshly started core is picked up.
 
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_PORT: u16 = 7777;
 pub const DEFAULT_SHORTCUT: &str = "Alt+Super+D";
 
-/// Optional ~/.config/devdock/tray.json. Every field is optional.
+/// Optional ~/.config/groundcontrol/tray.json. Every field is optional.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TrayFile {
@@ -20,7 +20,7 @@ pub struct TrayFile {
     pub token_file: Option<String>,
     /// Global shortcut, e.g. "Alt+Super+D" or "CommandOrControl+Shift+D". "" disables it.
     pub shortcut: Option<String>,
-    /// Devdock repo checkout, used to run packages/cli/dist/index.js for "Start Devdock core".
+    /// Ground Control repo checkout, used to run packages/cli/dist/index.js for "Start Ground Control core".
     pub repo: Option<String>,
     /// Max projects listed in the menu before "More…".
     pub max_projects: Option<usize>,
@@ -56,15 +56,15 @@ pub fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
-/// Same rules as core's resolvePaths(): DEVDOCK_CONFIG_DIR, then $XDG_CONFIG_HOME/devdock.
+/// Same rules as core's resolvePaths(): GROUNDCONTROL_CONFIG_DIR, then $XDG_CONFIG_HOME/groundcontrol.
 pub fn config_dir() -> PathBuf {
-    if let Some(d) = env_nonempty("DEVDOCK_CONFIG_DIR") {
+    if let Some(d) = env_nonempty("GROUNDCONTROL_CONFIG_DIR") {
         return PathBuf::from(d);
     }
     let xdg = env_nonempty("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".config"));
-    xdg.join("devdock")
+    xdg.join("groundcontrol")
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
@@ -127,7 +127,7 @@ fn normalize_origin(url: &str) -> String {
 }
 
 pub fn resolve_target(tf: &TrayFile) -> CoreTarget {
-    let origin = env_nonempty("DEVDOCK_API_URL")
+    let origin = env_nonempty("GROUNDCONTROL_API_URL")
         .or_else(|| tf.api_url.clone())
         .map(|u| normalize_origin(&u))
         .unwrap_or_else(|| {
@@ -137,7 +137,7 @@ pub fn resolve_target(tf: &TrayFile) -> CoreTarget {
                 .unwrap_or(DEFAULT_PORT);
             format!("http://127.0.0.1:{port}")
         });
-    let token = env_nonempty("DEVDOCK_TOKEN").or_else(|| {
+    let token = env_nonempty("GROUNDCONTROL_TOKEN").or_else(|| {
         let path = tf
             .token_file
             .as_deref()
@@ -152,7 +152,7 @@ pub fn resolve_target(tf: &TrayFile) -> CoreTarget {
 }
 
 pub fn shortcut(tf: &TrayFile) -> Option<String> {
-    let s = std::env::var("DEVDOCK_TRAY_SHORTCUT")
+    let s = std::env::var("GROUNDCONTROL_TRAY_SHORTCUT")
         .ok()
         .or_else(|| tf.shortcut.clone())
         .unwrap_or_else(|| DEFAULT_SHORTCUT.to_string());
@@ -170,17 +170,17 @@ fn is_repo(dir: &Path) -> bool {
     dir.join(CLI_REL).is_file()
 }
 
-/// The Devdock checkout whose CLI starts core: DEVDOCK_REPO → tray.json "repo" → walk up from
+/// The Ground Control checkout whose CLI starts core: GROUNDCONTROL_REPO → tray.json "repo" → walk up from
 /// the executable (works for target/release/… and the bundled .app inside the repo).
 pub fn find_repo(tf: &TrayFile) -> Option<PathBuf> {
-    let explicit = env_nonempty("DEVDOCK_REPO")
+    let explicit = env_nonempty("GROUNDCONTROL_REPO")
         .or_else(|| tf.repo.clone())
         .map(|p| expand_home(&p));
     if let Some(p) = explicit {
         if is_repo(&p) {
             return Some(p);
         }
-        crate::log!("DEVDOCK_REPO/tray.json repo {} has no {CLI_REL}", p.display());
+        crate::log!("GROUNDCONTROL_REPO/tray.json repo {} has no {CLI_REL}", p.display());
     }
     let exe = std::env::current_exe().ok()?;
     let exe = exe.canonicalize().unwrap_or(exe);

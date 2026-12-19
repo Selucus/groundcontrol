@@ -17,8 +17,8 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@devdock/shared": ["../shared/src/index.ts"],
-      "@devdock/shared/client": ["../shared/src/client.ts"]
+      "@groundcontrol/shared": ["../shared/src/index.ts"],
+      "@groundcontrol/shared/client": ["../shared/src/client.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

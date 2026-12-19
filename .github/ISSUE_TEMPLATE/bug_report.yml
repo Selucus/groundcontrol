@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Devdock doesn't work as expected
+description: Something in Ground Control doesn't work as expected
 labels: [bug]
 body:
   - type: markdown
@@ -18,14 +18,14 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. devdock start blog --wait
+        1. gctl start blog --wait
         2. open https://blog.localhost
         3. …
   - type: textarea
     id: doctor
     attributes:
-      label: "`devdock doctor` output"
-      description: Run `devdock doctor` and paste the output. Check it for anything you consider private first.
+      label: "`gctl doctor` output"
+      description: Run `gctl doctor` and paste the output. Check it for anything you consider private first.
       render: text
     validations:
       required: true
@@ -49,7 +49,7 @@ body:
     id: framework
     attributes:
       label: Project framework
-      description: What the affected project uses, and how it starts (`devdock info <id>` shows the detected command).
+      description: What the affected project uses, and how it starts (`gctl info <id>` shows the detected command).
       placeholder: e.g. Vite 8 + pnpm, Next.js 16, FastAPI via uv, Rojo
   - type: input
     id: os
@@ -68,10 +68,10 @@ body:
   - type: input
     id: version
     attributes:
-      label: Devdock version (`devdock --version`) or commit
+      label: Ground Control version (`gctl --version`) or commit
   - type: textarea
     id: logs
     attributes:
       label: Relevant logs
-      description: "`devdock logs <id> --errors`, `devdock events`, or `devdock core logs`."
+      description: "`gctl logs <id> --errors`, `gctl events`, or `gctl core logs`."
       render: text

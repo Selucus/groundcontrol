@@ -1,4 +1,4 @@
-import type { EventRecord, LogLine, WsServerMessage } from "@devdock/shared";
+import type { EventRecord, LogLine, WsServerMessage } from "@groundcontrol/shared";
 import { api, backend, errorMessage, type SocketLike } from "./lib/api";
 // Circular with actions.ts, but only used inside handlers (after both modules load).
 import { openLogs, startProject } from "./actions";

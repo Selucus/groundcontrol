@@ -19,7 +19,7 @@ export interface ProjectView {
 
   status: RunStatus;
   script: string | null;
-  /** The shell command Devdock runs (after port flags and Node version wrapping). */
+  /** The shell command Ground Control runs (after port flags and Node version wrapping). */
   command: string | null;
   customCommand: boolean;
   /** For non-npm projects: where the run command was found ("Procfile", "scripts/run_site.sh", "attest serve"…). */
@@ -103,10 +103,10 @@ export interface PortListener {
   pid: number;
   command: string;
   cwd: string | null;
-  /** Project id when the port belongs to a process tree Devdock manages. */
+  /** Project id when the port belongs to a process tree Ground Control manages. */
   projectId: string | null;
-  /** What it is, so the UI never offers to kill Devdock itself or system apps. */
-  kind: "project" | "devdock-core" | "devdock-proxy" | "system" | "other";
+  /** What it is, so the UI never offers to kill Ground Control itself or system apps. */
+  kind: "project" | "groundcontrol-core" | "groundcontrol-proxy" | "system" | "other";
 }
 
 export interface Totals {
@@ -123,7 +123,7 @@ export interface HealthInfo {
   version: string;
   pid: number;
   uptimeSec: number;
-  /** Devdock's process supervisor (runs dev servers and Caddy). */
+  /** Ground Control's process supervisor (runs dev servers and Caddy). */
   supervisor: { ok: boolean; error?: string };
   caddy: { ok: boolean; error?: string; httpPort: number | null; httpsPort: number | null };
   https: { enabled: boolean; trusted: boolean | null };

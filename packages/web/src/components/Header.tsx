@@ -29,8 +29,8 @@ export function Header() {
 
   useEffect(() => {
     const focus = () => searchRef.current?.focus();
-    window.addEventListener("devdock:focus-search", focus);
-    return () => window.removeEventListener("devdock:focus-search", focus);
+    window.addEventListener("groundcontrol:focus-search", focus);
+    return () => window.removeEventListener("groundcontrol:focus-search", focus);
   }, []);
 
   const nextTheme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
@@ -39,7 +39,7 @@ export function Header() {
     <header className="flex h-12 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-line bg-surface px-3 whitespace-nowrap min-[1200px]:gap-3">
       <div className="flex shrink-0 items-center gap-2 pr-1">
         <DockGlyph size={20} />
-        <span className="hidden text-[14px] font-semibold tracking-tight min-[1200px]:inline">Devdock</span>
+        <span className="hidden text-[14px] font-semibold tracking-tight min-[1200px]:inline">Ground Control</span>
       </div>
 
       <nav className="flex min-w-0 shrink items-center gap-0.5 overflow-hidden" aria-label="Views">
@@ -82,7 +82,7 @@ export function Header() {
                 else e.currentTarget.blur();
               } else if (e.key === "Enter" || e.key === "ArrowDown") {
                 e.currentTarget.blur();
-                window.dispatchEvent(new CustomEvent("devdock:select-first"));
+                window.dispatchEvent(new CustomEvent("groundcontrol:select-first"));
               }
             }}
             placeholder="Search projects"

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// A tiny stand-in for devdock-core's API (§11), for developing the tray without a real core.
+// A tiny stand-in for groundcontrol-core's API (§11), for developing the tray without a real core.
 //
 //   node scripts/mock-core.mjs [--port 7788] [--token <hex>] [--crash-after 4] [--quiet]
 //
 // Then run the tray against it:
-//   DEVDOCK_API_URL=http://127.0.0.1:7788 DEVDOCK_TOKEN=<token> DEVDOCK_TRAY_DEBUG=1 \
-//   DEVDOCK_TRAY_NO_AUTOSTART=1 pnpm --filter @devdock/tray dev
+//   GROUNDCONTROL_API_URL=http://127.0.0.1:7788 GROUNDCONTROL_TOKEN=<token> GROUNDCONTROL_TRAY_DEBUG=1 \
+//   GROUNDCONTROL_TRAY_NO_AUTOSTART=1 pnpm --filter @groundcontrol/tray dev
 //
-// Enforces the same Host / bearer-token / x-devdock-source checks as core, serves sample
+// Enforces the same Host / bearer-token / x-groundcontrol-source checks as core, serves sample
 // projects and profiles, applies start/stop/restart/profile actions and broadcasts them over the
 // WebSocket, sends metrics every 2s, and (with --crash-after N) crashes "worker" after N seconds,
 // sending a "crash" event and a duplicate "notify:crash" to exercise the tray's rate limit.
@@ -179,11 +179,11 @@ function send(res, code, body) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  log(`${req.method} ${url.pathname}  source=${req.headers["x-devdock-source"] ?? "-"}`);
+  log(`${req.method} ${url.pathname}  source=${req.headers["x-groundcontrol-source"] ?? "-"}`);
   if (!allowedHosts.has((req.headers.host ?? "").toLowerCase())) return send(res, 403, { error: "invalid Host header" });
   if (url.pathname === "/" || url.pathname === "/index.html") {
     res.writeHead(200, { "content-type": "text/html" });
-    return res.end("<h1>Devdock mock dashboard</h1>");
+    return res.end("<h1>Ground Control mock dashboard</h1>");
   }
   const auth = req.headers.authorization ?? "";
   if (auth !== `Bearer ${TOKEN}`) return send(res, 401, { error: "missing or invalid token" });
@@ -258,7 +258,7 @@ server.on("upgrade", (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => {
     const client = { ws, topics: new Set() };
     clients.add(client);
-    log(`ws connected (source=${req.headers["x-devdock-source"] ?? "-"})`);
+    log(`ws connected (source=${req.headers["x-groundcontrol-source"] ?? "-"})`);
     ws.on("message", (data) => {
       try {
         const msg = JSON.parse(String(data));

@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import type { ProjectView, RunStatus } from "@devdock/shared";
+import type { ProjectView, RunStatus } from "@groundcontrol/shared";
 import { isInstalling, openLogs, openSettings, restartProject } from "../../actions";
 import { fmtBytes, fmtShortDuration } from "../../lib/format";
 import { useStore } from "../../store";

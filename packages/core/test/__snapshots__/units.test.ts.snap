@@ -15,7 +15,7 @@ exports[`Caddy config > matches the snapshot 1`] = `
       "http_port": 80,
       "https_port": 443,
       "servers": {
-        "devdock": {
+        "groundcontrol": {
           "automatic_https": {
             "disable_redirects": true,
             "skip_certificates": [
@@ -26,9 +26,9 @@ exports[`Caddy config > matches the snapshot 1`] = `
             ":443",
           ],
           "logs": {
-            "default_logger_name": "devdock",
+            "default_logger_name": "groundcontrol",
             "skip_hosts": [
-              "devdock.localhost",
+              "groundcontrol.localhost",
             ],
           },
           "routes": [
@@ -70,7 +70,7 @@ exports[`Caddy config > matches the snapshot 1`] = `
               "match": [
                 {
                   "host": [
-                    "devdock.localhost",
+                    "groundcontrol.localhost",
                   ],
                   "remote_ip": {
                     "ranges": [
@@ -148,9 +148,9 @@ exports[`Caddy config > matches the snapshot 1`] = `
                     "request": {
                       "set": {
                         "Host": [
-                          "devdock.localhost",
+                          "groundcontrol.localhost",
                         ],
-                        "X-Devdock-Wake": [
+                        "X-Groundcontrol-Wake": [
                           "docs",
                         ],
                       },
@@ -179,7 +179,7 @@ exports[`Caddy config > matches the snapshot 1`] = `
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}
 main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;border-radius:4px}</style>
 <main><h1 style="font-weight:600;font-size:20px">old is stopped</h1>
-<p>Start it from the <a href="https://devdock.localhost/">Devdock dashboard</a> or run <code>devdock start old</code>.</p></main>",
+<p>Start it from the <a href="https://groundcontrol.localhost/">Ground Control dashboard</a> or run <code>gctl start old</code>.</p></main>",
                   "handler": "static_response",
                   "headers": {
                     "Cache-Control": [
@@ -206,8 +206,8 @@ main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;b
                 {
                   "body": "<!doctype html><meta charset="utf-8"><title>No such project</title>
 <style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}a{color:#7aa2ff}</style>
-<main style="text-align:center"><h1 style="font-weight:600;font-size:20px">No Devdock project at {http.request.host}</h1>
-<p><a href="https://devdock.localhost/">Open the dashboard</a></p></main>",
+<main style="text-align:center"><h1 style="font-weight:600;font-size:20px">No Ground Control project at {http.request.host}</h1>
+<p><a href="https://groundcontrol.localhost/">Open the dashboard</a></p></main>",
                   "handler": "static_response",
                   "headers": {
                     "Content-Type": [
@@ -228,7 +228,7 @@ main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;b
             },
           ],
         },
-        "devdock-redirect": {
+        "groundcontrol-redirect": {
           "automatic_https": {
             "disable": true,
           },
@@ -294,7 +294,7 @@ main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;b
             ],
             "on_demand": false,
             "subjects": [
-              "devdock.localhost",
+              "groundcontrol.localhost",
               "blog.localhost",
               "api.localhost",
               "backend.localhost",
@@ -313,7 +313,7 @@ main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;b
           "format": "json",
         },
         "include": [
-          "http.log.access.devdock",
+          "http.log.access.groundcontrol",
         ],
         "writer": {
           "filename": "/state/access.log",
@@ -324,7 +324,7 @@ main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;b
       },
       "default": {
         "exclude": [
-          "http.log.access.devdock",
+          "http.log.access.groundcontrol",
         ],
         "level": "WARN",
       },

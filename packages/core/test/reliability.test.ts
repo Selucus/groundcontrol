@@ -83,7 +83,7 @@ describe("runtime lifecycle (fake supervisor)", () => {
     });
 
   beforeAll(async () => {
-    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-rel-")));
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-rel-")));
     for (const id of ["loop", "racer", "app", "db", "adopt", "inst"]) fs.mkdirSync(path.join(dir, id));
     const cfg = path.join(dir, "config.yaml");
     const base = 5200 + Math.floor(Math.random() * 300);
@@ -107,59 +107,59 @@ describe("runtime lifecycle (fake supervisor)", () => {
     // Each attempt "ran" long enough that the supervisor's minUptime never trips maxRestarts.
     runtime.state("loop").readyAt = Date.now();
     for (let i = 0; i < MAX_RESTARTS; i++) {
-      fake.exit("dd:loop");
+      fake.exit("gc:loop");
       await tick(5);
-      fake.online("dd:loop");
+      fake.online("gc:loop");
       await tick(5);
     }
     expect(runtime.state("loop").status).not.toBe("crashed");
-    fake.exit("dd:loop");
+    fake.exit("gc:loop");
     for (let i = 0; i < 100 && runtime.state("loop").status !== "crashed"; i++) await tick(20);
     expect(runtime.state("loop").status).toBe("crashed");
-    expect(fake.procs.has("dd:loop")).toBe(false);
+    expect(fake.procs.has("gc:loop")).toBe(false);
     expect(registry.events({ projectId: "loop", types: ["crash"] })).toHaveLength(1);
   });
 
   it("a start clicked while a crash is being recorded waits for it instead of being killed by it", async () => {
     expect((await runtime.start("racer")).ok).toBe(true);
     await tick(10);
-    for (let i = 0; i <= MAX_RESTARTS; i++) fake.exit("dd:racer");
+    for (let i = 0; i <= MAX_RESTARTS; i++) fake.exit("gc:racer");
     await tick(0);
     // The UI shows "crashing" as crashed and offers Start.
     const r = await runtime.start("racer");
     expect(r.ok).toBe(true);
     expect(runtime.state("racer").status).toBe("starting");
-    expect(fake.procs.has("dd:racer")).toBe(true);
-    const calls = fake.calls.filter((c) => c.endsWith("dd:racer"));
-    expect(calls.at(-1)).toBe("start dd:racer");
+    expect(fake.procs.has("gc:racer")).toBe(true);
+    const calls = fake.calls.filter((c) => c.endsWith("gc:racer"));
+    expect(calls.at(-1)).toBe("start gc:racer");
     await runtime.stop("racer", "user");
   });
 
   it("a stop isn't stuck behind a start that's waiting on a dependency", async () => {
     const starting = runtime.start("app", { timeoutSec: 4 });
     await tick(200);
-    expect(fake.procs.has("dd:db")).toBe(true); // the dependency is up, never becomes ready
+    expect(fake.procs.has("gc:db")).toBe(true); // the dependency is up, never becomes ready
     const t0 = Date.now();
     await runtime.stop("app", "user");
     expect(Date.now() - t0).toBeLessThan(2000);
     const r = await starting;
     expect(r.ok).toBe(false);
-    expect(fake.procs.has("dd:app")).toBe(false);
+    expect(fake.procs.has("gc:app")).toBe(false);
     await runtime.stop("db", "user");
   }, 20_000);
 
   it("cleans up install jobs that finished while core was down, and keeps tracking running ones", async () => {
-    await fake.start({ name: "ddjob:install:inst" });
-    fake.procs.get("ddjob:install:inst")!.status = "stopped";
-    fake.procs.get("ddjob:install:inst")!.exitCode = 0;
+    await fake.start({ name: "gcjob:install:inst" });
+    fake.procs.get("gcjob:install:inst")!.status = "stopped";
+    fake.procs.get("gcjob:install:inst")!.exitCode = 0;
     await runtime.reconcile();
-    expect(fake.procs.has("ddjob:install:inst")).toBe(false);
+    expect(fake.procs.has("gcjob:install:inst")).toBe(false);
     expect(registry.events({ projectId: "inst", types: ["install_done"] })).toHaveLength(1);
 
-    await fake.start({ name: "ddjob:install:inst" });
+    await fake.start({ name: "gcjob:install:inst" });
     await runtime.reconcile();
     expect(runtime.state("inst").installing).toBe(true);
-    fake.exit("ddjob:install:inst", 0);
+    fake.exit("gcjob:install:inst", 0);
     for (let i = 0; i < 50 && runtime.state("inst").installing; i++) await tick(10);
     expect(runtime.state("inst").installing).toBe(false);
     expect(registry.events({ projectId: "inst", types: ["install_done"] })).toHaveLength(2);
@@ -168,7 +168,7 @@ describe("runtime lifecycle (fake supervisor)", () => {
 
 describe("log buffer", () => {
   it("shows a partial line after a quiet period and collapses \\r redraws", async () => {
-    const logs = new LogService(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-logs-")));
+    const logs = new LogService(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-logs-")));
     logs.ingest("p", "out", "Compiling…");
     expect(logs.recent("p")).toHaveLength(0);
     await tick(400);

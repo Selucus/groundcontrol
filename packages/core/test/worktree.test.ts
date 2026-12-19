@@ -19,7 +19,7 @@ describe("git worktree variants", () => {
   let app: import("../src/app.js").App;
 
   beforeAll(async () => {
-    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-wt-")));
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-wt-")));
     repo = path.join(dir, "shop");
     fs.mkdirSync(path.join(repo, "web"), { recursive: true });
     fs.writeFileSync(path.join(repo, "web", "package.json"), JSON.stringify({ name: "web", scripts: { dev: "vite" }, devDependencies: { vite: "1" } }));
@@ -30,7 +30,7 @@ describe("git worktree variants", () => {
     fs.mkdirSync(path.dirname(wt), { recursive: true });
     git(repo, "worktree", "add", "-q", "-b", "feature-login", wt);
 
-    const paths = resolvePaths({ HOME: dir, DEVDOCK_CONFIG_DIR: path.join(dir, "cfg"), DEVDOCK_STATE_DIR: path.join(dir, "state") });
+    const paths = resolvePaths({ HOME: dir, GROUNDCONTROL_CONFIG_DIR: path.join(dir, "cfg"), GROUNDCONTROL_STATE_DIR: path.join(dir, "state") });
     fs.mkdirSync(paths.configDir, { recursive: true });
     fs.writeFileSync(paths.configFile, `settings:\n  scanRoots: ["${path.join(dir, "nothing")}"]\nprojects:\n  shop-web:\n    path: ${path.join(repo, "web")}\n    env: { API: "x" }\n    readyPattern: "ready in"\n    groups: [work]\n`);
     const config = new ConfigStore(paths.configFile);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Schema for ~/.config/devdock/config.yaml (design doc §4).
+ * Schema for ~/.config/groundcontrol/config.yaml (design doc §4).
  *
  * Objects are strict so typos in a hand-edited file surface as errors instead
  * of being silently ignored. Paths are kept exactly as written (e.g. "~/projects");
@@ -13,7 +13,7 @@ export const ProjectIdSchema = z
   .string()
   .max(63, "must be at most 63 characters (it's a hostname)")
   .regex(PROJECT_ID_RE, "must be lowercase letters, digits and single dashes (e.g. my-app)")
-  .refine((id) => id !== "devdock", { message: '"devdock" is reserved for the dashboard (devdock.localhost)' });
+  .refine((id) => id !== "groundcontrol", { message: '"groundcontrol" is reserved for the dashboard (groundcontrol.localhost)' });
 
 const Port = z.number().int().min(1).max(65535);
 
@@ -158,7 +158,7 @@ function checkPinnedPorts(projects: Projects, ctx: z.RefinementCtx): void {
 }
 
 function checkHostnameClashes(projects: Projects, ctx: z.RefinementCtx): void {
-  const owner = new Map<string, string>([["devdock", "the Devdock dashboard"], ...Object.keys(projects).map((id): [string, string] => [id, id])]);
+  const owner = new Map<string, string>([["groundcontrol", "the Ground Control dashboard"], ...Object.keys(projects).map((id): [string, string] => [id, id])]);
   for (const [id, p] of Object.entries(projects)) {
     (p.aliases ?? []).forEach((alias, i) => {
       const other = owner.get(alias);

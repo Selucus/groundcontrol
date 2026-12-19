@@ -1,4 +1,4 @@
-import type { ProjectView } from "@devdock/shared";
+import type { ProjectView } from "@groundcontrol/shared";
 import type { Filter, SortState } from "../store";
 
 export type Row =

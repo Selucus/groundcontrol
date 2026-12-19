@@ -20,10 +20,10 @@ importers:
 
   packages/cli:
     dependencies:
-      '@devdock/core':
+      '@groundcontrol/core':
         specifier: workspace:*
         version: link:../core
-      '@devdock/shared':
+      '@groundcontrol/shared':
         specifier: workspace:*
         version: link:../shared
       commander:
@@ -39,7 +39,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@devdock/shared':
+      '@groundcontrol/shared':
         specifier: workspace:*
         version: link:../shared
       '@hono/node-server':
@@ -79,10 +79,10 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@devdock/core':
+      '@groundcontrol/core':
         specifier: workspace:*
         version: link:../core
-      '@devdock/shared':
+      '@groundcontrol/shared':
         specifier: workspace:*
         version: link:../shared
       '@modelcontextprotocol/sdk':
@@ -109,7 +109,7 @@ importers:
 
   packages/web:
     dependencies:
-      '@devdock/shared':
+      '@groundcontrol/shared':
         specifier: workspace:*
         version: link:../shared
       '@xterm/addon-fit':

@@ -1,17 +1,19 @@
 {
-  "name": "@devdock/cli",
-  "version": "1.0.0",
+  "name": "@groundcontrol/cli",
+  "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": {
-    "devdock": "./dist/index.js"
+    "groundcontrol": "./dist/index.js",
+    "gctl": "./dist/index.js"
   },
   "files": [
     "dist"
   ],
   "dependencies": {
-    "@devdock/core": "workspace:*",
-    "@devdock/shared": "workspace:*",
+    "@groundcontrol/core": "workspace:*",
+    "@groundcontrol/shared": "workspace:*",
     "commander": "^15.1.0",
     "ws": "^8.23.3"
   },

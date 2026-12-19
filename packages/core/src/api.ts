@@ -13,7 +13,7 @@ import {
   type ProjectDetail,
   type StartResult,
   type WsClientMessage,
-} from "@devdock/shared";
+} from "@groundcontrol/shared";
 import { Hono, type Context } from "hono";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { App } from "./app.js";
@@ -34,7 +34,7 @@ type Env = { Bindings: HttpBindings };
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 export function webDir(): string | null {
-  const candidates = [process.env.DEVDOCK_WEB_DIR, path.resolve(here, "../../web/dist"), path.resolve(here, "../web")];
+  const candidates = [process.env.GROUNDCONTROL_WEB_DIR, path.resolve(here, "../../web/dist"), path.resolve(here, "../web")];
   for (const c of candidates) if (c && fs.existsSync(path.join(c, "index.html"))) return c;
   return null;
 }
@@ -79,7 +79,7 @@ export function allowedHosts(app: App): { hosts: Set<string>; origins: Set<strin
 }
 
 function starting(c: Context<Env>) {
-  return c.json({ error: "Devdock core is starting" }, 503, { "retry-after": "2" });
+  return c.json({ error: "Ground Control core is starting" }, 503, { "retry-after": "2" });
 }
 
 /**
@@ -104,7 +104,7 @@ function notFound(c: Context<Env>) {
 const STATUS_FILTERS = new Set(["stopped", "starting", "running", "unhealthy", "stopping", "restarting", "crashed", "idle", "discovered", "enabled", "hidden", "missing"]);
 
 function sourceOf(c: Context<Env>): EventSource {
-  const r = EventSourceSchema.safeParse(c.req.header("x-devdock-source"));
+  const r = EventSourceSchema.safeParse(c.req.header("x-groundcontrol-source"));
   return r.success ? r.data : "ui";
 }
 
@@ -174,7 +174,7 @@ export function createApi(app: App): Hono<Env> {
     return c.json({ projects, totals: app.totals() });
   });
 
-  /** Add a folder outside the scan roots (`devdock add`): writes projects.<id>.path to config.yaml. */
+  /** Add a folder outside the scan roots (`gctl add`): writes projects.<id>.path to config.yaml. */
   v1.post("/projects", async (c) => {
     if (sourceOf(c) === "mcp") return c.json({ error: "projects cannot be added through MCP" }, 403);
     const body = (await c.req.json().catch(() => ({}))) as { path?: unknown; id?: unknown };
@@ -191,7 +191,7 @@ export function createApi(app: App): Hono<Env> {
       return c.json(app.view(existing.id));
     }
     const pkg = readPackageJson(dir);
-    if (!pkg && !detectNonNode(dir)) return c.json({ error: `${dir} has no package.json and no Python/Procfile/Rojo project Devdock can run` }, 422);
+    if (!pkg && !detectNonNode(dir)) return c.json({ error: `${dir} has no package.json and no Python/Procfile/Rojo project Ground Control can run` }, 422);
     const id = typeof body.id === "string" && body.id ? body.id : uniqueId(dir, pkg, (x) => app.registry.get(x) !== null, undefined, preferredId({ dir, pkg, soleInTopFolder: true }));
     const r = app.config.updateProject(id, { path: dir });
     if (!r.ok) return c.json({ error: r.errors.map((e) => e.message).join("; "), errors: r.errors }, 400);
@@ -216,7 +216,7 @@ export function createApi(app: App): Hono<Env> {
     const wt = await app.ensureWorktreeVariant(real, sourceOf(c)).catch(() => null);
     if (wt) return c.json(app.view(wt));
     const row = app.registry.containing(real) ?? app.registry.containing(p);
-    if (!row) return c.json({ error: `no Devdock project contains ${p}` }, 404);
+    if (!row) return c.json({ error: `no Ground Control project contains ${p}` }, 404);
     return c.json(app.view(row.id));
   });
 
@@ -298,7 +298,7 @@ export function createApi(app: App): Hono<Env> {
     // §15: anything that decides what code runs (a custom command, or env such as
     // NODE_OPTIONS/BASH_ENV/PATH) needs an explicit confirmation.
     const risky = Boolean(patch.command) || (patch.env !== undefined && patch.env !== null && Object.keys(patch.env).length > 0);
-    if (risky && c.req.query("confirm") !== "command" && c.req.header("x-devdock-confirm") !== "command") {
+    if (risky && c.req.query("confirm") !== "command" && c.req.header("x-groundcontrol-confirm") !== "command") {
       return c.json({ error: "changing the command or environment requires confirmation (?confirm=command)" }, 428);
     }
     const r = app.config.updateProject(id, patch);
@@ -388,7 +388,7 @@ export function createApi(app: App): Hono<Env> {
     const stream = (c.req.query("stream") ?? "both") as "out" | "err" | "both";
     const since = Number(c.req.query("sinceMs") ?? 0) || undefined;
     const plainOut = Boolean(c.req.query("plain"));
-    // Optional filters (for agents and `devdock logs --errors/--grep`).
+    // Optional filters (for agents and `gctl logs --errors/--grep`).
     let grep: RegExp | null = null;
     try {
       grep = c.req.query("grep") ? new RegExp(c.req.query("grep")!, "i") : null;
@@ -501,9 +501,9 @@ export function createApi(app: App): Hono<Env> {
         const kind: PortListener["kind"] = projectId
           ? "project"
           : l.pid === process.pid
-            ? "devdock-core"
+            ? "groundcontrol-core"
             : l.pid === caddyPid || (/caddy/i.test(l.command) && cwd === app.paths.configDir)
-              ? "devdock-proxy"
+              ? "groundcontrol-proxy"
               : cwd === "/" || l.pid === 0
                 ? "system"
                 : "other";
@@ -536,13 +536,13 @@ export function createApi(app: App): Hono<Env> {
     const target = holders.find((l) => l.pid === body.confirmPid);
     if (!target) return c.json({ error: `PID ${body.confirmPid} is not listening on port ${port} (any more)` }, 409);
     const owner = app.runtime.ownerOfPid(target.pid);
-    if (owner) return c.json({ error: `port ${port} belongs to Devdock project "${owner}"; stop it instead` }, 409);
-    if (target.pid === process.pid) return c.json({ error: "refusing to kill Devdock itself" }, 409);
+    if (owner) return c.json({ error: `port ${port} belongs to Ground Control project "${owner}"; stop it instead` }, 409);
+    if (target.pid === process.pid) return c.json({ error: "refusing to kill Ground Control itself" }, 409);
     if (target.pid === 0 || (await app.plat.processCwd(target.pid)) === "/") {
       return c.json({ error: `${target.command} looks like a system process; refusing to kill it` }, 409);
     }
     const caddy = await app.supervisor.describe(CADDY_PROC_NAME).catch(() => null);
-    if (caddy?.pid === target.pid) return c.json({ error: "that is Devdock's Caddy proxy; refusing to kill it" }, 409);
+    if (caddy?.pid === target.pid) return c.json({ error: "that is Ground Control's Caddy proxy; refusing to kill it" }, 409);
     kill(target.pid, "SIGTERM");
     for (let i = 0; i < 20 && isAlive(target.pid); i++) await sleep(100);
     if (isAlive(target.pid)) kill(target.pid, "SIGKILL");
@@ -598,7 +598,7 @@ export function createApi(app: App): Hono<Env> {
 
   v1.post("/scan", async (c) => c.json(await app.scanner.scan()));
 
-  /** Folders Devdock scans, plus folders elsewhere under ~ that look like they hold projects. */
+  /** Folders Ground Control scans, plus folders elsewhere under ~ that look like they hold projects. */
   v1.get("/scan-roots", async (c) => {
     const roots = app.config.current.settings.scanRoots;
     return c.json({
@@ -641,7 +641,7 @@ export function createApi(app: App): Hono<Env> {
     return c.json({ ok: true, roots: next, found, missing: scan.missing, pending: false });
   });
 
-  /** Trust Devdock's local HTTPS CA once (macOS shows its own approval dialog). */
+  /** Trust Ground Control's local HTTPS CA once (macOS shows its own approval dialog). */
   v1.post("/https/trust", async (c) => {
     if (sourceOf(c) === "mcp") return c.json({ error: "agents can't change certificate trust" }, 403);
     const r = await app.proxy.trustRoot();
@@ -683,21 +683,21 @@ export function createApi(app: App): Hono<Env> {
   const wake = (c: Context<Env>) => {
     const id = c.req.param("id")!;
     // Only Caddy's wake route (which sets this header) may wake projects, not any page hitting :7777.
-    if (c.req.header("x-devdock-wake") !== id) return c.text("not found", 404);
+    if (c.req.header("x-groundcontrol-wake") !== id) return c.text("not found", 404);
     const row = app.registry.get(id);
     if (!row || row.status !== "enabled") return c.text("unknown project", 404);
     const rest = c.req.path.slice(`/wake/${id}`.length);
     const s = app.runtime.state(id);
     const userStopped = app.runtime.stoppedByUser(id);
     const fetchMeta = { mode: c.req.header("sec-fetch-mode"), site: c.req.header("sec-fetch-site"), dest: c.req.header("sec-fetch-dest") };
-    if (rest.startsWith("/__devdock/status")) {
+    if (rest.startsWith("/__groundcontrol/status")) {
       // A visit that landed while the project was stopping: start it once it's down (unless stopped on purpose).
       if (app.ready && s.status === "stopped" && !s.error && !s.conflict && !userStopped && wakeAllowed(fetchMeta, "poll")) {
         void app.runtime.start(id, { source: "core" });
       }
       // Only the latest attempt's output, not every crash-loop repeat.
       const lines = app.logs.recent(id, 200, "both", s.startedAt ?? undefined).map((l) => stripAnsi(l.line));
-      const sinceExit = lines.lastIndexOf(lines.findLast((l) => /\[devdock\] process exited/.test(l)) ?? "\u0000");
+      const sinceExit = lines.lastIndexOf(lines.findLast((l) => /\[groundcontrol\] process exited/.test(l)) ?? "\u0000");
       return c.json(
         {
           status: s.status,
@@ -712,8 +712,8 @@ export function createApi(app: App): Hono<Env> {
       );
     }
     const force = wakeAllowed(fetchMeta, "force");
-    const retry = force && c.req.query("__devdock_retry") !== undefined;
-    const explicitStart = force && c.req.query("__devdock_start") !== undefined;
+    const retry = force && c.req.query("__gc_retry") !== undefined;
+    const explicitStart = force && c.req.query("__gc_start") !== undefined;
     if (s.status === "stopped" && userStopped && !explicitStart) {
       // Stopped on purpose: don't let a stale tab or a stray request revive it.
       return c.html(wakePage(id, "stopped"), 503, { "cache-control": "no-store" });
@@ -735,8 +735,8 @@ export function createApi(app: App): Hono<Env> {
     const dir = webDir();
     if (!dir) {
       return c.html(
-        `<!doctype html><meta charset="utf-8"><title>Devdock</title><body style="font-family:system-ui;padding:40px">
-        <h1>Devdock core is running</h1><p>The web UI hasn't been built. Run <code>pnpm --filter @devdock/web build</code>.</p></body>`,
+        `<!doctype html><meta charset="utf-8"><title>Ground Control</title><body style="font-family:system-ui;padding:40px">
+        <h1>Ground Control core is running</h1><p>The web UI hasn't been built. Run <code>pnpm --filter @groundcontrol/web build</code>.</p></body>`,
       );
     }
     let rel: string;
@@ -753,7 +753,7 @@ export function createApi(app: App): Hono<Env> {
       // §12: the token is injected only for loopback requests with a valid Host (checked above).
       const html = fs
         .readFileSync(file, "utf8")
-        .replace("</head>", `<meta name="devdock-token" content="${app.token}"></head>`);
+        .replace("</head>", `<meta name="groundcontrol-token" content="${app.token}"></head>`);
       return c.html(html, 200, { "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" });
     }
     const body = fs.readFileSync(file);

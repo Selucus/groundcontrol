@@ -7,10 +7,10 @@ import { launchdPlist, serviceMode, systemdUnit } from "../src/service.js";
 
 describe("core service definitions", () => {
   it("uses pidfile mode for private instances (sandbox, tests) and when forced", () => {
-    expect(serviceMode({ DEVDOCK_STATE_DIR: "/tmp/x" })).toBe("pidfile");
-    expect(serviceMode({ DEVDOCK_CONFIG_DIR: "/tmp/x" })).toBe("pidfile");
-    expect(serviceMode({ DEVDOCK_SERVICE: "pidfile" })).toBe("pidfile");
-    expect(serviceMode({ DEVDOCK_STATE_DIR: "/tmp/x", DEVDOCK_SERVICE: "launchd" })).toBe("launchd");
+    expect(serviceMode({ GROUNDCONTROL_STATE_DIR: "/tmp/x" })).toBe("pidfile");
+    expect(serviceMode({ GROUNDCONTROL_CONFIG_DIR: "/tmp/x" })).toBe("pidfile");
+    expect(serviceMode({ GROUNDCONTROL_SERVICE: "pidfile" })).toBe("pidfile");
+    expect(serviceMode({ GROUNDCONTROL_STATE_DIR: "/tmp/x", GROUNDCONTROL_SERVICE: "launchd" })).toBe("launchd");
   });
 
   it("writes a LaunchAgent that restarts on crash and never takes dev servers down with core", () => {

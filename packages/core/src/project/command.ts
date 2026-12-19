@@ -1,4 +1,4 @@
-import type { Framework, PackageManager } from "@devdock/shared";
+import type { Framework, PackageManager } from "@groundcontrol/shared";
 
 /** POSIX single-quote a word for the shell. */
 export function shq(s: string): string {

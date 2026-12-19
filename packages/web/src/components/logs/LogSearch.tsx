@@ -24,7 +24,7 @@ export const LogSearch = forwardRef<HTMLInputElement, Props>(function LogSearch(
           autoFocus
           value={query}
           aria-label="Find in logs"
-          aria-describedby="dd-log-search-hint"
+          aria-describedby="gc-log-search-hint"
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -47,7 +47,7 @@ export const LogSearch = forwardRef<HTMLInputElement, Props>(function LogSearch(
         <input type="checkbox" checked={onlyMatching} onChange={(e) => onOnlyMatching(e.target.checked)} className="accent-[var(--accent)]" />
         Only matching
       </label>
-      <span id="dd-log-search-hint" className="ml-auto text-[11px] text-faint">
+      <span id="gc-log-search-hint" className="ml-auto text-[11px] text-faint">
         ⏎ next · ⇧⏎ previous · esc closes search
       </span>
     </div>

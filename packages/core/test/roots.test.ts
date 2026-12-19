@@ -6,7 +6,7 @@ import { applyScanRoots } from "../src/config/parse.js";
 import { suggestScanRoots } from "../src/project/roots.js";
 
 let home: string;
-beforeEach(() => (home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-roots-")))));
+beforeEach(() => (home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-roots-")))));
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
 function mk(rel: string, files: Record<string, string> = {}): void {

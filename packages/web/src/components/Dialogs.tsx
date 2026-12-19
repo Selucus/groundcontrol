@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PortListener, ProjectView } from "@devdock/shared";
+import type { PortListener, ProjectView } from "@groundcontrol/shared";
 import { startProject, stopThenStart } from "../actions";
 import { api, errorMessage } from "../lib/api";
 import { tildify, truncateMiddle } from "../lib/format";
@@ -20,8 +20,8 @@ function localHolder(c: ConflictState, projects: Record<string, ProjectView>): s
 }
 
 const KIND_LABEL: Partial<Record<PortListener["kind"], string>> = {
-  "devdock-core": "Devdock core",
-  "devdock-proxy": "Devdock’s proxy",
+  "groundcontrol-core": "Ground Control core",
+  "groundcontrol-proxy": "Ground Control’s proxy",
   system: "a system process",
 };
 
@@ -110,19 +110,19 @@ function ConflictBody({ conflict }: { conflict: ConflictState }) {
   );
 
   return (
-    <Modal onClose={close} width={520} labelledBy="dd-conflict-title">
+    <Modal onClose={close} width={520} labelledBy="gc-conflict-title">
       <div className="p-4">
         <div className="mb-3 flex items-start gap-3">
           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-yellow-bg text-yellow-fg">
             <IconWarn size={14} />
           </span>
           <div className="min-w-0">
-            <h2 id="dd-conflict-title" className="text-[14px] font-semibold">
+            <h2 id="gc-conflict-title" className="text-[14px] font-semibold">
               Can’t start {name}
             </h2>
             <p className="mt-1 text-muted">
               Port <span className="num text-fg">{conflict.port}</span> is in use by {owner}
-              {holder ? " (a project Devdock manages)" : null} · PID <span className="num">{conflict.pid}</span>
+              {holder ? " (a project Ground Control manages)" : null} · PID <span className="num">{conflict.pid}</span>
               {!holder && conflict.command && protectedKind ? <span className="text-faint"> ({conflict.command})</span> : null}
             </p>
             {cwd && (
@@ -140,11 +140,11 @@ function ConflictBody({ conflict }: { conflict: ConflictState }) {
               void useOther();
             }}
           >
-            <label htmlFor="dd-conflict-port" className="text-[13px] text-muted">
+            <label htmlFor="gc-conflict-port" className="text-[13px] text-muted">
               Start this time on port
             </label>
             <input
-              id="dd-conflict-port"
+              id="gc-conflict-port"
               ref={portRef}
               value={port}
               placeholder="…"
@@ -157,7 +157,7 @@ function ConflictBody({ conflict }: { conflict: ConflictState }) {
           </form>
         ) : (
           <p className="text-[12px] text-faint">
-            {protectedKind ? `Devdock won’t kill ${protectedKind}. ` : ""}“Another port” only applies to this run; the assigned port stays {project?.assignedPort ?? conflict.port}.
+            {protectedKind ? `Ground Control won’t kill ${protectedKind}. ` : ""}“Another port” only applies to this run; the assigned port stays {project?.assignedPort ?? conflict.port}.
           </p>
         )}
       </div>
@@ -192,7 +192,7 @@ export function ConfirmDialog() {
   const input = confirm.input;
   const submit = () => confirm.resolve(true, input ? text : undefined);
   return (
-    <Modal onClose={() => confirm.resolve(false)} width={420} labelledBy="dd-confirm-title">
+    <Modal onClose={() => confirm.resolve(false)} width={420} labelledBy="gc-confirm-title">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -200,7 +200,7 @@ export function ConfirmDialog() {
         }}
       >
         <div className="p-4">
-          <h2 id="dd-confirm-title" className="text-[14px] font-semibold">
+          <h2 id="gc-confirm-title" className="text-[14px] font-semibold">
             {confirm.title}
           </h2>
           {confirm.body && <p className="mt-1.5 whitespace-pre-wrap text-muted [&]:break-words">{confirm.body}</p>}

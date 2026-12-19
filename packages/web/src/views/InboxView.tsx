@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { ProjectView } from "@devdock/shared";
+import type { ProjectView } from "@groundcontrol/shared";
 import { enableProject, hideProject, rescan, unhideProject } from "../actions";
 import { tildify, truncateMiddle } from "../lib/format";
 import { batchToast, toast, useStore } from "../store";
@@ -12,14 +12,14 @@ import { ScanFolders } from "../components/ScanFolders";
 const COLS = "grid-cols-[16px_minmax(150px,1fr)_minmax(160px,1.4fr)_minmax(150px,1.2fr)_64px_128px]";
 const CHECK = "h-3.5 w-3.5 accent-[var(--accent)]";
 
-/** The command Devdock would run, as shown in the Runs column. */
+/** The command Ground Control would run, as shown in the Runs column. */
 function runText(p: ProjectView): string {
   const script = p.script && p.scripts[p.script] ? p.script : Object.keys(p.scripts).find((s) => s === "dev" || s === "start");
   return script ? (p.scripts[script] ?? "") : (p.command ?? "");
 }
 
 /**
- * A gentle heads-up when the command probably isn't a plain web server Devdock can proxy,
+ * A gentle heads-up when the command probably isn't a plain web server Ground Control can proxy,
  * or would pop a browser tab every time it starts.
  */
 export function commandWarning(cmd: string): { label: string; tip: string } | null {

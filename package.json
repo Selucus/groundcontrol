@@ -1,13 +1,21 @@
 {
-  "name": "devdock",
+  "name": "groundcontrol",
+  "version": "0.1.0",
+  "description": "Run and manage all your local dev servers: stable ports, https://<project>.localhost URLs, a dashboard, CLI and MCP server.",
   "private": true,
+  "license": "MIT",
+  "author": "Ben Chapman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Selucus/groundcontrol.git"
+  },
   "type": "module",
   "packageManager": "pnpm@11.3.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "pnpm build:ts && pnpm --filter @devdock/web build",
+    "build": "pnpm build:ts && pnpm --filter @groundcontrol/web build",
     "typecheck": "tsc -b packages/shared packages/core packages/cli packages/mcp",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -19,7 +27,8 @@
     "vitest": "^5.1.2"
   },
   "bin": {
-    "devdock": "./packages/cli/dist/index.js",
-    "devdock-mcp": "./packages/mcp/dist/index.js"
+    "groundcontrol": "./packages/cli/dist/index.js",
+    "gctl": "./packages/cli/dist/index.js",
+    "groundcontrol-mcp": "./packages/mcp/dist/index.js"
   }
 }

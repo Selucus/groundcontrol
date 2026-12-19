@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import { DevdockClient, type EventSource } from "@devdock/shared";
+import { GroundControlClient, type EventSource } from "@groundcontrol/shared";
 import { parseConfig } from "./config/parse.js";
-import { resolvePaths } from "./paths.js";
+import { resolvePaths, type GroundControlPaths } from "./paths.js";
 
 export interface ConnectInfo {
   baseUrl: string;
@@ -11,9 +11,13 @@ export interface ConnectInfo {
   tokenFile: string;
 }
 
-/** Where core listens and the token to use, read from ~/.config/devdock. */
+/** Where core listens and the token to use, read from ~/.config/groundcontrol. */
 export function connectInfo(env: NodeJS.ProcessEnv = process.env): ConnectInfo {
-  const paths = resolvePaths(env);
+  return connectInfoFor(resolvePaths(env), env);
+}
+
+/** connectInfo for a given set of paths (e.g. a Devdock-era install being migrated). */
+export function connectInfoFor(paths: GroundControlPaths, env: NodeJS.ProcessEnv = process.env): ConnectInfo {
   let apiPort = 7777;
   try {
     const r = parseConfig(fs.readFileSync(paths.configFile, "utf8"));
@@ -21,7 +25,7 @@ export function connectInfo(env: NodeJS.ProcessEnv = process.env): ConnectInfo {
   } catch {
     /* defaults */
   }
-  if (env.DEVDOCK_API_PORT) apiPort = Number(env.DEVDOCK_API_PORT);
+  if (env.GROUNDCONTROL_API_PORT) apiPort = Number(env.GROUNDCONTROL_API_PORT);
   let token: string | null = null;
   try {
     token = fs.readFileSync(paths.tokenFile, "utf8").trim() || null;
@@ -31,10 +35,10 @@ export function connectInfo(env: NodeJS.ProcessEnv = process.env): ConnectInfo {
   return { baseUrl: `http://127.0.0.1:${apiPort}`, token, apiPort, configFile: paths.configFile, tokenFile: paths.tokenFile };
 }
 
-export function clientFromEnv(source: EventSource): { client: DevdockClient; info: ConnectInfo } {
+export function clientFromEnv(source: EventSource): { client: GroundControlClient; info: ConnectInfo } {
   const info = connectInfo();
   if (!info.token) {
-    throw new Error(`No Devdock token at ${info.tokenFile}. Run \`devdock setup\` first.`);
+    throw new Error(`No Ground Control token at ${info.tokenFile}. Run \`gctl setup\` first.`);
   }
-  return { client: new DevdockClient({ baseUrl: info.baseUrl, token: info.token, source }), info };
+  return { client: new GroundControlClient({ baseUrl: info.baseUrl, token: info.token, source }), info };
 }

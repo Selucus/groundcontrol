@@ -9,7 +9,7 @@ import type {
   ProjectRegistryStatus,
   RunRecord,
   StopReason,
-} from "@devdock/shared";
+} from "@groundcontrol/shared";
 import type { ConfigStore } from "./config/store.js";
 import type { Db } from "./db/index.js";
 import { expandHome } from "./paths.js";

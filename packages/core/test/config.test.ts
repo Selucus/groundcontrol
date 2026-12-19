@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ConfigSchema } from "@devdock/shared";
+import { ConfigSchema } from "@groundcontrol/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
 import { applyProjectPatch, ConfigStore, parseConfig } from "../src/index.js";
@@ -34,7 +34,7 @@ projects:                            # overrides; discovered projects need no en
     script: dev                      # which package.json script
     port: 4101                       # pin a port
     groups: [personal]
-    autostart: true                  # start on devdock boot
+    autostart: true                  # start on groundcontrol boot
     idlePolicy: never
     env:
       DEBUG: "app:*"
@@ -155,7 +155,7 @@ describe("ConfigStore", () => {
   let store: ConfigStore;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "devdock-config-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-config-"));
     file = path.join(dir, "config.yaml");
     store = new ConfigStore(file);
   });

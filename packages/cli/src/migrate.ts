@@ -2,19 +2,21 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { connectInfo } from "@devdock/core/light";
-import { DevdockClient } from "@devdock/shared";
+import { connectInfo } from "@groundcontrol/core/light";
+import { GroundControlClient } from "@groundcontrol/shared";
+import { devdockEraDetected, migrateDevdock } from "./migrate-devdock.js";
 import { coreStart, serviceStatus } from "./service.js";
 import { which } from "./system.js";
 import { c } from "./ui.js";
 
 /**
- * One-time move from the PM2 era (pre-release builds ran core, Caddy and dev servers under the
- * user's PM2). Removes only Devdock's PM2 entries, leaves everything else in PM2 alone,
+ * One-time move from the PM2 era (pre-release builds, then named Devdock, ran core, Caddy and
+ * dev servers under the user's PM2). Removes only those PM2 entries (which keep their
+ * Devdock-era names: devdock-core, devdock-caddy, dd:*), leaves everything else in PM2 alone,
  * then starts the new core service and brings back the servers that were running.
  */
 
-/** Devdock's own PM2 process names. */
+/** The PM2 process names the PM2-era (Devdock-named) builds used. */
 export function isDevdockPm2Name(name: string): boolean {
   return name === "devdock-core" || name === "devdock-caddy" || name.startsWith("dd:") || name.startsWith("ddjob:");
 }
@@ -178,12 +180,19 @@ export async function migratePm2(opts: { startCore?: boolean } = {}): Promise<Mi
   }
 
   if (opts.startCore === false) return result;
+  if (devdockEraDetected()) {
+    // Its files still use the Devdock folders: move them, then start everything under the new name.
+    say(`\nThe PM2-era install keeps its files in the Devdock folders; moving them to Ground Control's.`);
+    const m = await migrateDevdock({ alsoRestart: wasRunning });
+    result.restarted.push(...m.restarted);
+    return result;
+  }
   const h = await coreStart();
-  if (!h) throw new Error("the new core didn't come up within 30s; see `devdock core logs`");
+  if (!h) throw new Error("the new core didn't come up within 30s; see `gctl core logs`");
   const svc = serviceStatus();
-  say(`${c.green("✓")} devdock-core is running (pid ${h.pid}; ${svc.mode}${svc.atLogin ? ", starts at login" : ""})`);
+  say(`${c.green("✓")} groundcontrol-core is running (pid ${h.pid}; ${svc.mode}${svc.atLogin ? ", starts at login" : ""})`);
   const info = connectInfo();
-  const client = new DevdockClient({ baseUrl: info.baseUrl, token: info.token!, source: "cli" });
+  const client = new GroundControlClient({ baseUrl: info.baseUrl, token: info.token!, source: "cli" });
   for (const id of wasRunning) {
     try {
       const r = await client.start(id, { waitUntilReady: false });

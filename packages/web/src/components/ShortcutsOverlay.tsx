@@ -41,9 +41,9 @@ export function ShortcutsOverlay() {
   if (!open) return null;
   const close = () => useStore.setState({ shortcutsOpen: false });
   return (
-    <Modal onClose={close} width={580} labelledBy="dd-shortcuts-title">
+    <Modal onClose={close} width={580} labelledBy="gc-shortcuts-title">
       <div className="flex items-center border-b border-line px-4 py-3">
-        <h2 id="dd-shortcuts-title" className="text-[14px] font-semibold">
+        <h2 id="gc-shortcuts-title" className="text-[14px] font-semibold">
           Keyboard shortcuts
         </h2>
         <button className="ml-auto text-[12px] text-muted hover:text-fg" onClick={close} data-autofocus>

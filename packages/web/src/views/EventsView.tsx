@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { EventRecord } from "@devdock/shared";
+import type { EventRecord } from "@groundcontrol/shared";
 import { collapseRestarts, describeEvent, eventDetail, isInternalType, typeLabel } from "../lib/events";
 import { api, errorMessage } from "../lib/api";
 import { fmtDateTime } from "../lib/format";
@@ -141,7 +141,7 @@ export function EventsView() {
                         {p?.name ?? e.projectId}
                       </button>
                     ) : (
-                      <span className="text-faint">devdock</span>
+                      <span className="text-faint">groundcontrol</span>
                     )}
                   </span>
                   <span>

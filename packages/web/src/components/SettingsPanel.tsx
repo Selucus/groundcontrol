@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ProjectOverride } from "@devdock/shared";
+import type { ProjectOverride } from "@groundcontrol/shared";
 import { useShallow } from "zustand/react/shallow";
 import { isActive, restartProject, startProject } from "../actions";
 import { api, errorMessage, validationErrorsOf, type ValidationIssue } from "../lib/api";
@@ -71,7 +71,7 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
   const close = () => useStore.setState({ settingsProjectId: null, settingsFocus: null });
   const up = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const live = isActive(project);
-  const titleId = "dd-settings-title";
+  const titleId = "gc-settings-title";
 
   const save = async (andRestart = false) => {
     if (!form || !dirty || errors.length) return;
@@ -173,7 +173,7 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
 
           <Section title="Notes">
             <textarea
-              id="dd-set-notes"
+              id="gc-set-notes"
               className="min-h-[64px] w-full resize-y rounded-md border border-line bg-bg px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
               placeholder="Anything to remember: what it needs running, test logins, TODOs…"
               aria-label="Notes"
@@ -184,8 +184,8 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
           </Section>
 
           <Section title="Command">
-            <Field label="Script" htmlFor="dd-set-script" hint="Which package.json script to run.">
-              <select id="dd-set-script" value={form.script} onChange={(e) => up("script", e.target.value)} disabled={form.useCommand} className={INPUT}>
+            <Field label="Script" htmlFor="gc-set-script" hint="Which package.json script to run.">
+              <select id="gc-set-script" value={form.script} onChange={(e) => up("script", e.target.value)} disabled={form.useCommand} className={INPUT}>
                 <option value="">{defName ? `${defName} — ${project.scripts[defName]} (default)` : "Default (dev)"}</option>
                 {scripts
                   .filter(([name]) => name !== defName)
@@ -216,9 +216,9 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
           </Section>
 
           <Section title="Network">
-            <Field label="Pinned port" htmlFor="dd-set-port" hint={`Leave empty to use the assigned port (${project.assignedPort ?? "none yet"}).`}>
+            <Field label="Pinned port" htmlFor="gc-set-port" hint={`Leave empty to use the assigned port (${project.assignedPort ?? "none yet"}).`}>
               <input
-                id="dd-set-port"
+                id="gc-set-port"
                 value={form.port}
                 onChange={(e) => up("port", e.target.value.replace(/[^\d]/g, ""))}
                 inputMode="numeric"
@@ -226,18 +226,18 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
                 className={`${INPUT} num w-28`}
               />
             </Field>
-            <Field label="Aliases" htmlFor="dd-set-aliases" hint="Extra hostnames: alias.localhost. Comma-separated.">
-              <input id="dd-set-aliases" value={form.aliases} onChange={(e) => up("aliases", e.target.value)} placeholder="e.g. docs, admin" className={INPUT} />
+            <Field label="Aliases" htmlFor="gc-set-aliases" hint="Extra hostnames: alias.localhost. Comma-separated.">
+              <input id="gc-set-aliases" value={form.aliases} onChange={(e) => up("aliases", e.target.value)} placeholder="e.g. docs, admin" className={INPUT} />
             </Field>
             <Field label="Preserve Host" hint="Pass the *.localhost Host header through. Turn off if the dev server blocks unknown hosts.">
               <Toggle checked={form.preserveHost} onChange={(v) => up("preserveHost", v)} label="Preserve Host header" />
               {project.hostBlocked && form.preserveHost && <p className="mt-1 text-[12px] text-warn">This server is rejecting the Host header. Turning this off should fix it.</p>}
             </Field>
-            <Field label="Ready pattern" htmlFor="dd-set-ready" hint="Regex matched against log lines to mark the server ready.">
-              <input id="dd-set-ready" value={form.readyPattern} onChange={(e) => up("readyPattern", e.target.value)} placeholder="e.g. ready in \d+ ms" className={`${INPUT} num`} />
+            <Field label="Ready pattern" htmlFor="gc-set-ready" hint="Regex matched against log lines to mark the server ready.">
+              <input id="gc-set-ready" value={form.readyPattern} onChange={(e) => up("readyPattern", e.target.value)} placeholder="e.g. ready in \d+ ms" className={`${INPUT} num`} />
             </Field>
-            <Field label="Health path" htmlFor="dd-set-health" hint="GET this path to check readiness and health.">
-              <input id="dd-set-health" value={form.healthPath} onChange={(e) => up("healthPath", e.target.value)} placeholder="e.g. /healthz" className={`${INPUT} num`} />
+            <Field label="Health path" htmlFor="gc-set-health" hint="GET this path to check readiness and health.">
+              <input id="gc-set-health" value={form.healthPath} onChange={(e) => up("healthPath", e.target.value)} placeholder="e.g. /healthz" className={`${INPUT} num`} />
             </Field>
           </Section>
 
@@ -245,22 +245,22 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
             <EnvEditor rows={form.env} onChange={(env) => up("env", env)} />
             <p className="mt-1.5 text-[12px] text-faint">
               Link to other projects with <code className="num">{"${api.url}"}</code>, <code className="num">{"${api.port}"}</code> or{" "}
-              <code className="num">{"${api.direct}"}</code>. Every project also gets <code className="num">DEVDOCK_URL</code>, plus{" "}
-              <code className="num">DEVDOCK_&lt;DEP&gt;_URL</code> for each project it depends on.
+              <code className="num">{"${api.direct}"}</code>. Every project also gets <code className="num">GROUNDCONTROL_URL</code>, plus{" "}
+              <code className="num">GROUNDCONTROL_&lt;DEP&gt;_URL</code> for each project it depends on.
             </p>
           </Section>
 
           <Section title="Organisation">
-            <Field label="Groups" htmlFor="dd-set-groups" hint="Comma-separated tags for filters, group actions and profiles.">
-              <ListInput id="dd-set-groups" value={form.groups} onChange={(v) => up("groups", v)} options={allGroups} placeholder="e.g. work, client-x" />
+            <Field label="Groups" htmlFor="gc-set-groups" hint="Comma-separated tags for filters, group actions and profiles.">
+              <ListInput id="gc-set-groups" value={form.groups} onChange={(v) => up("groups", v)} options={allGroups} placeholder="e.g. work, client-x" />
             </Field>
-            <Field label="Depends on" htmlFor="dd-set-deps" hint="Started first, when this project starts. Their URLs are passed in as DEVDOCK_<NAME>_URL.">
-              <ListInput id="dd-set-deps" value={form.dependsOn} onChange={(v) => up("dependsOn", v)} options={allIds.filter((id) => id !== projectId)} placeholder="e.g. api" />
+            <Field label="Depends on" htmlFor="gc-set-deps" hint="Started first, when this project starts. Their URLs are passed in as GROUNDCONTROL_<NAME>_URL.">
+              <ListInput id="gc-set-deps" value={form.dependsOn} onChange={(v) => up("dependsOn", v)} options={allIds.filter((id) => id !== projectId)} placeholder="e.g. api" />
             </Field>
           </Section>
 
           <Section title="Lifecycle">
-            <Field label="Autostart" hint="Start when Devdock starts (e.g. after reboot).">
+            <Field label="Autostart" hint="Start when Ground Control starts (e.g. after reboot).">
               <Toggle checked={form.autostart} onChange={(v) => up("autostart", v)} label="Start automatically" />
             </Field>
             <Field label="When idle" hint={`Idle means no requests through its *.localhost URL; applies after ${useStore.getState().health?.idleThresholdHours ?? 24}h idle.`}>
@@ -281,17 +281,17 @@ export function SettingsPanel({ projectId }: { projectId: string }) {
             </Field>
             <Field
               label="Memory limit"
-              htmlFor="dd-set-mem"
+              htmlFor="gc-set-mem"
               hint={
                 <>
-                  Devdock restarts {project.name} when its memory (the whole process tree) goes over this. Leave empty for no limit.
+                  Ground Control restarts {project.name} when its memory (the whole process tree) goes over this. Leave empty for no limit.
                   {live && project.mem != null && <> Using {fmtBytes(project.mem)} now.</>}
                 </>
               }
             >
               <div className="flex items-center gap-2">
                 <input
-                  id="dd-set-mem"
+                  id="gc-set-mem"
                   value={form.memoryRestartMB}
                   onChange={(e) => up("memoryRestartMB", e.target.value.replace(/[^\d]/g, ""))}
                   inputMode="numeric"

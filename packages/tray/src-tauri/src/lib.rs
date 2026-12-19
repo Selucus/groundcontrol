@@ -1,7 +1,7 @@
-//! Devdock menu-bar tray (design doc §13).
+//! Ground Control menu-bar tray (design doc §13).
 //!
 //! A thin client: all state comes from core over HTTP + WebSocket (§11). Everything runs in
-//! Rust so the tray works with no webview window. Debug logging: DEVDOCK_TRAY_DEBUG=1.
+//! Rust so the tray works with no webview window. Debug logging: GROUNDCONTROL_TRAY_DEBUG=1.
 
 mod config;
 mod model;
@@ -22,7 +22,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, http::HeaderValue, Message};
 
-const TRAY_ID: &str = "devdock";
+const TRAY_ID: &str = "groundcontrol";
 const RETRY_EVERY: Duration = Duration::from_secs(3);
 const RESYNC_EVERY: Duration = Duration::from_secs(30);
 const NOTIFY_WINDOW: Duration = Duration::from_secs(3600);
@@ -34,7 +34,7 @@ static ICON_RED: &[u8] = include_bytes!("../icons/tray/tray-red.png");
 pub fn debug_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        std::env::var("DEVDOCK_TRAY_DEBUG")
+        std::env::var("GROUNDCONTROL_TRAY_DEBUG")
             .map(|v| !v.is_empty() && v != "0" && v != "false")
             .unwrap_or(false)
     })
@@ -44,7 +44,7 @@ pub fn debug_enabled() -> bool {
 macro_rules! log {
     ($($arg:tt)*) => {
         if $crate::debug_enabled() {
-            println!("[devdock-tray] {}", format!($($arg)*));
+            println!("[groundcontrol-tray] {}", format!($($arg)*));
         }
     };
 }
@@ -84,7 +84,7 @@ async fn api(
         .request(method.clone(), target.api(path))
         .timeout(timeout)
         .bearer_auth(token)
-        .header("x-devdock-source", "tray");
+        .header("x-groundcontrol-source", "tray");
     if method == reqwest::Method::POST {
         req = req.json(&serde_json::json!({}));
     }
@@ -193,7 +193,7 @@ async fn connection_loop(app: AppHandle) {
 async fn session(app: &AppHandle, c: &Ctx, target: &config::CoreTarget) -> Result<(), String> {
     let token = target.token.clone().ok_or_else(|| {
         format!(
-            "no token in {} (set DEVDOCK_TOKEN)",
+            "no token in {} (set GROUNDCONTROL_TOKEN)",
             config::config_dir().join("token").display()
         )
     })?;
@@ -226,7 +226,7 @@ async fn session(app: &AppHandle, c: &Ctx, target: &config::CoreTarget) -> Resul
         .into_client_request()
         .map_err(|e| e.to_string())?;
     let h = req.headers_mut();
-    h.insert("x-devdock-source", HeaderValue::from_static("tray"));
+    h.insert("x-groundcontrol-source", HeaderValue::from_static("tray"));
     if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
         h.insert("authorization", v);
     }
@@ -335,7 +335,7 @@ fn on_event(app: &AppHandle, c: &Ctx, ev: &model::EventRecord) {
         .get(&pid)
         .map(|p| p.name.clone())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| if pid.is_empty() { "Devdock".into() } else { pid.clone() });
+        .unwrap_or_else(|| if pid.is_empty() { "Ground Control".into() } else { pid.clone() });
     let field = |k: &str| {
         ev.payload
             .as_ref()
@@ -462,8 +462,8 @@ fn set_look(tray: &TrayIcon, look: Look, title: &str) -> tauri::Result<()> {
     }
     tray.set_title(Some(title))?;
     tray.set_tooltip(Some(match look {
-        Look::Unreachable => "Devdock — core not running".to_string(),
-        _ => format!("Devdock — {title} running"),
+        Look::Unreachable => "Ground Control — core not running".to_string(),
+        _ => format!("Ground Control — {title} running"),
     }))
 }
 
@@ -694,11 +694,11 @@ fn start_core(app: &AppHandle) {
             }
             (repo, node) => {
                 log!(
-                    "starting core via login shell `devdock core start` (repo: {repo:?}, node: {node:?})"
+                    "starting core via login shell `groundcontrol core start` (repo: {repo:?}, node: {node:?})"
                 );
                 let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
                 let mut cmd = std::process::Command::new(shell);
-                cmd.args(["-lc", "devdock core start"]);
+                cmd.args(["-lc", "groundcontrol core start"]);
                 cmd
             }
         };
@@ -717,11 +717,11 @@ fn start_core(app: &AppHandle) {
                 };
                 let tail: String = err.trim().lines().last().unwrap_or("").to_string();
                 log!("core start failed ({}): {err}", out.status);
-                notify(&app, "Couldn't start Devdock core", &tail);
+                notify(&app, "Couldn't start Ground Control core", &tail);
                 c.state.lock().unwrap().core_starting = false;
             }
             Err(e) => {
-                notify(&app, "Couldn't start Devdock core", &e.to_string());
+                notify(&app, "Couldn't start Ground Control core", &e.to_string());
                 c.state.lock().unwrap().core_starting = false;
             }
         }
@@ -730,19 +730,19 @@ fn start_core(app: &AppHandle) {
     });
 }
 
-/// Testing aid: with DEVDOCK_TRAY_DEBUG=1, DEVDOCK_TRAY_DEBUG_CLICKS="p:stop:blog,profile:side"
-/// fires those menu ids at startup, 2s apart (after an initial DEVDOCK_TRAY_DEBUG_CLICKS_DELAY
+/// Testing aid: with GROUNDCONTROL_TRAY_DEBUG=1, GROUNDCONTROL_TRAY_DEBUG_CLICKS="p:stop:blog,profile:side"
+/// fires those menu ids at startup, 2s apart (after an initial GROUNDCONTROL_TRAY_DEBUG_CLICKS_DELAY
 /// seconds, default 3).
 fn debug_clicks(app: &AppHandle) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    let Ok(ids) = std::env::var("DEVDOCK_TRAY_DEBUG_CLICKS") else {
+    let Ok(ids) = std::env::var("GROUNDCONTROL_TRAY_DEBUG_CLICKS") else {
         return;
     };
     if !debug_enabled() {
         return;
     }
     let app = app.clone();
-    let delay: u64 = std::env::var("DEVDOCK_TRAY_DEBUG_CLICKS_DELAY")
+    let delay: u64 = std::env::var("GROUNDCONTROL_TRAY_DEBUG_CLICKS_DELAY")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(3);
@@ -764,7 +764,7 @@ fn debug_clicks(app: &AppHandle) {
 
 fn first_run_autostart(app: &AppHandle) {
     let al = app.autolaunch();
-    if std::env::var_os("DEVDOCK_TRAY_NO_AUTOSTART").is_none() {
+    if std::env::var_os("GROUNDCONTROL_TRAY_NO_AUTOSTART").is_none() {
         if let Ok(dir) = app.path().app_data_dir() {
             let marker = dir.join("first-run-done");
             if !marker.exists() {
@@ -849,7 +849,7 @@ pub fn run() {
             };
             builder
                 .title(&initial.title)
-                .tooltip("Devdock")
+                .tooltip("Ground Control")
                 .menu(&build_menu(&handle, &initial.menu)?)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
@@ -867,7 +867,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building the Devdock tray");
+        .expect("error while building the Ground Control tray");
 
     app.run(|_app, event| {
         // No windows: keep running until "Quit tray".

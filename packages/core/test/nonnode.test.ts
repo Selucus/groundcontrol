@@ -10,7 +10,7 @@ import { Registry } from "../src/registry.js";
 import { Scanner } from "../src/scanner.js";
 
 let dir: string;
-beforeEach(() => (dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "devdock-nonnode-")))));
+beforeEach(() => (dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "groundcontrol-nonnode-")))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const write = (rel: string, body: string) => {
