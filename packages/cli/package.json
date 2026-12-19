@@ -1,0 +1,21 @@
+{
+  "name": "@devdock/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "devdock": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@devdock/core": "workspace:*",
+    "@devdock/shared": "workspace:*",
+    "commander": "^15.1.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
