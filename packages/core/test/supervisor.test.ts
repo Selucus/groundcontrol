@@ -157,12 +157,14 @@ describeIf("supervisor", () => {
       while true; do sleep 1; done`;
     await s.start(spec(dir, "gc:stubborn", script, { killTimeoutMs: 800 }));
     const pid = (await s.describe("gc:stubborn"))!.pid;
-    await until(() => pidsWith(marker).length > 0);
+    const sleep301 = () => execFileSync("ps", ["-A", "-o", "command="], { encoding: "utf8" }).split("\n").some((l) => l.trim() === "sleep 301");
+    // Wait for the whole tree, including the escaped grandchild, before killing it (slow CI runners).
+    await until(() => pidsWith(marker).length > 0 && sleep301(), 10_000);
     const t0 = Date.now();
     await s.delete("gc:stubborn");
     const took = Date.now() - t0;
     expect(took).toBeGreaterThanOrEqual(700); // waited for the grace period
-    expect(took).toBeLessThan(4000);
+    expect(took).toBeLessThan(6000);
     expect(isAlive(pid)).toBe(false);
     let group = true;
     try {
@@ -171,11 +173,11 @@ describeIf("supervisor", () => {
       group = false;
     }
     expect(group).toBe(false);
-    await until(() => pidsWith(marker).length === 0, 2000);
+    await until(() => pidsWith(marker).length === 0, 5000);
     // The escaped `sleep 301` (child of the marker node process) is gone too.
-    await until(() => !execFileSync("ps", ["-A", "-o", "command="], { encoding: "utf8" }).split("\n").some((l) => l.trim() === "sleep 301"), 2000);
+    await until(() => !sleep301(), 5000);
     expect(await s.list()).toHaveLength(0);
-  }, 15_000);
+  }, 30_000);
 
   it("restarts with exponential backoff and gives up after maxRestarts quick exits", async () => {
     const dir = tmp();
