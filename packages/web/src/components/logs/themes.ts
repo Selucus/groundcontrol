@@ -1,0 +1,48 @@
+import type { ITheme } from "@xterm/xterm";
+
+export const DARK: ITheme = {
+  background: "#0a0a0c",
+  foreground: "#d4d4d8",
+  cursor: "#0a0a0c",
+  selectionBackground: "#3f3f6e",
+  black: "#27272a",
+  red: "#f87171",
+  green: "#4ade80",
+  yellow: "#facc15",
+  blue: "#60a5fa",
+  magenta: "#c084fc",
+  cyan: "#22d3ee",
+  white: "#e4e4e7",
+  brightBlack: "#71717a",
+  brightRed: "#fca5a5",
+  brightGreen: "#86efac",
+  brightYellow: "#fde047",
+  brightBlue: "#93c5fd",
+  brightMagenta: "#d8b4fe",
+  brightCyan: "#67e8f9",
+  brightWhite: "#fafafa",
+};
+
+export const LIGHT: ITheme = {
+  background: "#fafafa",
+  foreground: "#27272a",
+  cursor: "#fafafa",
+  selectionBackground: "#c7d2fe",
+  black: "#18181b",
+  red: "#dc2626",
+  green: "#15803d",
+  yellow: "#a16207",
+  blue: "#1d4ed8",
+  magenta: "#9333ea",
+  cyan: "#0e7490",
+  white: "#71717a",
+  brightBlack: "#71717a",
+  brightRed: "#ef4444",
+  brightGreen: "#16a34a",
+  brightYellow: "#ca8a04",
+  brightBlue: "#2563eb",
+  brightMagenta: "#a855f7",
+  brightCyan: "#0891b2",
+  brightWhite: "#3f3f46",
+};
+
