@@ -1,32 +1,18 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { suggestScanRoots } from "@devdock/core/light";
 import { fileURLToPath } from "node:url";
 
-/** Paths to the bundled PM2 CLI and the core daemon entry point. */
-export function bundled(): { pm2: string; daemon: string; mcp: string } {
+/** Paths to the core daemon and MCP server entry points. */
+export function bundled(): { daemon: string; mcp: string } {
   const corePkg = fileURLToPath(import.meta.resolve("@devdock/core/package.json"));
-  const req = createRequire(corePkg);
-  const pm2Pkg = req.resolve("pm2/package.json");
   const here = path.dirname(fileURLToPath(import.meta.url));
   return {
-    pm2: path.join(path.dirname(pm2Pkg), "bin", "pm2"),
     daemon: path.join(path.dirname(corePkg), "dist", "daemon.js"),
     mcp: path.resolve(here, "../../mcp/dist/index.js"),
   };
-}
-
-/** Run the bundled PM2 CLI. */
-export function pm2(args: string[], opts: { inherit?: boolean } = {}): { code: number; out: string } {
-  const r = spawnSync(process.execPath, [bundled().pm2, ...args], {
-    encoding: "utf8",
-    stdio: opts.inherit ? "inherit" : "pipe",
-    env: process.env,
-  });
-  return { code: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
 export function which(bin: string): string | null {

@@ -33,7 +33,7 @@ export interface LogServiceEvents {
 
 /**
  * Per-project log handling: an in-memory ring of recent lines for fast reads
- * and the wake page, PM2 log files for history, and batched fan-out to WS.
+ * and the wake page, the log files for history, and batched fan-out to WS.
  */
 export class LogService extends EventEmitter<LogServiceEvents> {
   #rings = new Map<string, LogLine[]>();
@@ -57,7 +57,7 @@ export class LogService extends EventEmitter<LogServiceEvents> {
     return f;
   }
 
-  /** Feed a raw chunk from PM2's bus. Chunks may hold several or partial lines. */
+  /** Feed a raw chunk read from a process's log file. Chunks may hold several or partial lines. */
   ingest(projectId: string, stream: "out" | "err", chunk: string, ts = Date.now()): void {
     const key = `${projectId}\0${stream}`;
     const text = (this.#partial.get(key) ?? "") + chunk;
@@ -96,7 +96,8 @@ export class LogService extends EventEmitter<LogServiceEvents> {
     let ring = this.#rings.get(l.projectId);
     if (!ring) this.#rings.set(l.projectId, (ring = []));
     ring.push(l);
-    if (ring.length > RING) ring.splice(0, ring.length - RING);
+    // Trim in batches: splicing a 1000-line array on every line is costly at 1000 lines/s.
+    if (ring.length > RING + RING / 4) ring.splice(0, ring.length - RING);
     this.emit("line", l);
     this.#pending.push(l);
     if (this.#pending.length >= 500) this.#flush();
@@ -110,7 +111,7 @@ export class LogService extends EventEmitter<LogServiceEvents> {
   }
 
   recent(projectId: string, n = 200, stream: "out" | "err" | "both" = "both", sinceMs?: number): LogLine[] {
-    const ring = this.#rings.get(projectId) ?? [];
+    const ring = (this.#rings.get(projectId) ?? []).slice(-RING);
     return ring.filter((l) => (stream === "both" || l.stream === stream) && (!sinceMs || l.ts >= sinceMs)).slice(-n);
   }
 

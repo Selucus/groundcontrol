@@ -1,6 +1,16 @@
 import os from "node:os";
 import path from "node:path";
 
+/**
+ * The one name everything else derives from (service label, unit name, folders), so a
+ * product rename is a one-line change.
+ */
+export const APP_ID = "devdock";
+/** launchd label (macOS LaunchAgent). */
+export const SERVICE_LABEL = `dev.${APP_ID}.core`;
+/** systemd --user unit (Linux). */
+export const SERVICE_UNIT = `${APP_ID}-core.service`;
+
 /** Expand a leading "~" to the user's home directory. */
 export function expandHome(p: string, home: string = os.homedir()): string {
   if (p === "~") return home;
@@ -17,6 +27,12 @@ export interface DevdockPaths {
   stateDir: string;
   logDir: string;
   coreLogFile: string;
+  /** Core's stdout/stderr (crash output) when run by a service manager or `core start`. */
+  coreOutFile: string;
+  /** Written by the running core (pid), for `devdock core stop/status` in pidfile mode. */
+  corePidFile: string;
+  /** Devdock's process supervisor: process table and Caddy's logs. */
+  supervisorDir: string;
   accessLogFile: string;
 }
 
@@ -27,10 +43,10 @@ export interface DevdockPaths {
 export function resolvePaths(env: NodeJS.ProcessEnv = process.env): DevdockPaths {
   const home = env.HOME ?? os.homedir();
   const configDir =
-    env.DEVDOCK_CONFIG_DIR ?? path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "devdock");
+    env.DEVDOCK_CONFIG_DIR ?? path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), APP_ID);
   const stateDir =
     env.DEVDOCK_STATE_DIR ??
-    path.join(env.XDG_STATE_HOME ?? path.join(home, ".local", "state"), "devdock");
+    path.join(env.XDG_STATE_HOME ?? path.join(home, ".local", "state"), APP_ID);
   const logDir = path.join(stateDir, "logs");
   return {
     configDir,
@@ -41,6 +57,9 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env): DevdockPaths
     stateDir,
     logDir,
     coreLogFile: path.join(logDir, "core.log"),
+    coreOutFile: path.join(logDir, "core.out.log"),
+    corePidFile: path.join(stateDir, "core.pid"),
+    supervisorDir: path.join(stateDir, "supervisor"),
     accessLogFile: path.join(stateDir, "access.log"),
   };
 }

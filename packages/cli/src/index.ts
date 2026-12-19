@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { clientFromEnv, connectInfo } from "@devdock/core/light";
+import { clientFromEnv, connectInfo, resolvePaths, stopAllRecorded } from "@devdock/core/light";
 import { ApiError, type DevdockClient, type LogEntry, type LogLine, type ProjectView, type StartResult, type WsServerMessage } from "@devdock/shared";
 import { Command, InvalidArgumentError } from "commander";
 import WebSocket from "ws";
-import { coreStart, doctor, setup, trust } from "./setup.js";
-import { bundled, openUrl, pm2, stableNode } from "./system.js";
+import { migratePm2 } from "./migrate.js";
+import { coreLogs, coreRestart, coreStart, coreStop, health, serviceStatus, serviceUninstall } from "./service.js";
+import { doctor, setup, trust } from "./setup.js";
+import { bundled, openUrl, stableNode } from "./system.js";
 import { c, projectLine, stripAnsi, table } from "./ui.js";
 
 const program = new Command();
@@ -1075,41 +1077,82 @@ program
     console.error(c.dim(`\nClaude Code: claude mcp add devdock -- devdock-mcp`));
   });
 
-const core = program.command("core").description("manage the Devdock daemon");
+const core = program.command("core").description("manage the Devdock daemon (dev servers keep running across core restarts)");
 core
   .command("start")
-  .description("start (or restart) devdock-core under PM2")
+  .description("start devdock-core (installs the login service: LaunchAgent on macOS, systemd --user on Linux)")
   .action(() =>
     run(async () => {
-      coreStart();
-      pm2(["save"]);
-      console.log(`${c.green("✓")} devdock-core started`);
+      const h = await coreStart();
+      const st = serviceStatus();
+      if (!h) throw new Error("core didn't answer within 30s; see `devdock core logs`");
+      console.log(`${c.green("✓")} devdock-core running (pid ${h.pid}, ${st.mode}${st.atLogin ? ", starts at login" : ""})`);
     }),
   );
 core
   .command("stop")
   .description("stop devdock-core (dev servers keep running)")
-  .action(() =>
+  .option("--all", "also stop every dev server and Caddy")
+  .action((o: { all?: boolean }) =>
     run(async () => {
-      pm2(["stop", "devdock-core"]);
-      console.log("devdock-core stopped");
+      const stopped = await coreStop();
+      console.log(stopped ? "devdock-core stopped" : "devdock-core was not running");
+      if (o.all) {
+        const names = await stopAllRecorded(resolvePaths().supervisorDir);
+        console.log(names.length ? `stopped ${names.join(", ")}` : "no managed processes were running");
+      }
     }),
   );
 core
   .command("restart")
-  .description("restart devdock-core")
+  .description("restart devdock-core (dev servers keep running and are re-adopted)")
   .action(() =>
     run(async () => {
-      pm2(["restart", "devdock-core", "--update-env"]);
-      console.log("devdock-core restarted");
+      const h = await coreRestart();
+      if (!h) throw new Error("core didn't come back within 30s; see `devdock core logs`");
+      console.log(`${c.green("✓")} devdock-core restarted (pid ${h.pid})`);
+    }),
+  );
+core
+  .command("status")
+  .description("show how core is run and whether it is up")
+  .option("--json", "print JSON")
+  .action((o: { json?: boolean }) =>
+    run(async () => {
+      const st = serviceStatus();
+      const h = await health(1500);
+      if (o.json) return console.log(JSON.stringify({ ...st, api: h ? { ok: h.ok, pid: h.pid, version: h.version } : null }, null, 2));
+      console.log(`mode:      ${st.mode}${st.mode === "pidfile" ? "" : st.installed ? ` (${st.file})` : c.yellow(" (not installed)")}`);
+      console.log(`at login:  ${st.atLogin ? "yes" : "no"}`);
+      console.log(`process:   ${st.running ? c.green(`running, pid ${st.pid}`) : c.red("not running")}`);
+      console.log(`API:       ${h ? c.green(`answering (v${h.version}, pid ${h.pid})`) : c.red(`not answering at ${connectInfo().baseUrl}`)}`);
+      if (!st.running) process.exitCode = 1;
     }),
   );
 core
   .command("logs")
-  .description("tail devdock-core's PM2 output")
-  .action(() => {
-    pm2(["logs", "devdock-core", "--lines", "100"], { inherit: true });
-  });
+  .description("show devdock-core's log")
+  .option("-f, --follow", "keep printing new lines")
+  .option("-n, --lines <n>", "lines to show", intArg("lines", 1, 100_000), 100)
+  .action((o: { follow?: boolean; lines: number }) => run(() => coreLogs(o)));
+core
+  .command("uninstall")
+  .description("remove the login service and stop core (dev servers keep running)")
+  .action(() =>
+    run(async () => {
+      const file = await serviceUninstall();
+      console.log(file ? `removed ${file}` : "no login service was installed");
+    }),
+  );
+
+program
+  .command("migrate-pm2")
+  .description("move a PM2-based Devdock install out of PM2 (leaves your other PM2 processes alone)")
+  .action(() =>
+    run(async () => {
+      await migratePm2();
+    }),
+  );
 
 program
   .command("dashboard")

@@ -2,8 +2,8 @@ import { EventEmitter } from "node:events";
 import http from "node:http";
 import path from "node:path";
 import {
-  PM2_PREFIX,
-  pm2Name,
+  PROC_PREFIX,
+  procName,
   type EventSource,
   type PortConflict,
   type RunStatus,
@@ -13,7 +13,7 @@ import type { Logger } from "pino";
 import { cleanEnv, defaultNodeVersion, detectTools } from "./env.js";
 import type { LogService } from "./logs.js";
 import type { Platform, Listener } from "./platform/index.js";
-import type { Pm2Bridge, Pm2Proc } from "./pm2.js";
+import type { Supervisor, SupervisedProc } from "./supervisor.js";
 import { kill, processTree, sameProcess, sleep, snapshot } from "./proc.js";
 import { buildCommand, portFromLogLine, shq, stripAnsi, wrapNodeVersion, type ToolAvailability } from "./project/command.js";
 import { nodeVersionRequest, projectNeedsInstall } from "./project/detect.js";
@@ -44,7 +44,7 @@ export interface RunState {
   nodeVersion: string | null;
   /** Bumped on every start so stale readiness loops can tell they're stale. */
   generation: number;
-  /** When the last unexpected exit happened (to recover if PM2's "online" event is missed). */
+  /** When the last unexpected exit happened (to recover if the "online" event is missed). */
   restartingAt: number | null;
   /** Exit code of the most recent unexpected exit in this run. */
   lastExitCode: number | null;
@@ -56,7 +56,7 @@ export interface RunState {
   fingerprint: string | null;
   /** A "ready"-looking log line was printed (Vite "ready in", Next "Ready", "listening on"…). */
   readyLineSeen: boolean;
-  /** When the current attempt (first start or a PM2 restart) began, for "ready in Xs". */
+  /** When the current attempt (first start or a supervisor restart) began, for "ready in Xs". */
   attemptAt: number | null;
   /** Times of unexpected exits in this run, within CRASH_WINDOW_MS. */
   recentExits: number[];
@@ -93,9 +93,9 @@ export interface RuntimeEvents {
 
 const READY_TIMEOUT_MS = 90_000;
 /**
- * Devdock's own crash-loop limit. PM2's max_restarts only counts restarts within
- * min_uptime, so a server that dies ~10s after each start (with exponential backoff
- * between tries) would be restarted forever; Devdock counts exits itself.
+ * Devdock's own crash-loop limit. The supervisor's maxRestarts only counts exits within
+ * minUptime, so a server that dies ~10s after each start (with exponential backoff
+ * between tries) would be restarted forever; the runtime counts exits itself.
  */
 export const MAX_RESTARTS = 5;
 const CRASH_WINDOW_MS = 5 * 60_000;
@@ -141,7 +141,7 @@ const fresh = (): RunState => ({
 const READY_LINE_RE = /\bready in\b|\bready\b.*\d+\s*m?s|✓ ready|compiled successfully|listening (on|at)|server (is )?running|local:\s+https?:\/\//i;
 
 /**
- * The control plane for process lifecycles (§5, §7). PM2 owns the processes;
+ * The control plane for process lifecycles (§5, §7). The Supervisor owns the processes;
  * this tracks what each project is doing, detects ports and readiness, and
  * cleans up orphans.
  */
@@ -154,7 +154,6 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
   #userPath = process.env.PATH ?? "";
   #monitor: NodeJS.Timeout | null = null;
   #lastTick = Date.now();
-  #dumpTimer: NodeJS.Timeout | null = null;
   #locks = new Map<string, Promise<unknown>>();
   #ticking = false;
   #installStarted = new Map<string, number>();
@@ -163,7 +162,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
    * plus DEVDOCK_URL / DEVDOCK_<DEP>_URL). Set by App, which knows the URLs.
    */
   envFor: ((p: ResolvedProject, port: number) => Record<string, string>) | null = null;
-  #unknown: Pm2Proc[] = [];
+  #unknown: SupervisedProc[] = [];
   /** Bumped by every stop(); a start waiting on its dependencies bails if it changes. */
   #stopSeq = new Map<string, number>();
   /** Compiled readyPattern per project, keyed by its source (recompiled when config changes). */
@@ -171,7 +170,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   constructor(
     private readonly registry: Registry,
-    private readonly pm2: Pm2Bridge,
+    private readonly supervisor: Supervisor,
     private readonly logs: LogService,
     private readonly plat: Platform,
     private readonly log: Logger,
@@ -184,7 +183,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return this.#userPath;
   }
 
-  get unknownProcesses(): Pm2Proc[] {
+  get unknownProcesses(): SupervisedProc[] {
     return this.#unknown;
   }
 
@@ -215,17 +214,17 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     this.#defaultNode = await defaultNodeVersion(userPath);
     this.log.info({ tools: this.#tools, node: this.#defaultNode }, "runtime environment");
 
-    this.pm2.on("log", (e) => {
+    this.supervisor.on("log", (e) => {
       const id = this.#idFromName(e.name);
       if (!id) return;
       this.logs.ingest(id, e.stream, e.data, e.at);
       this.#scanLog(id, e.data);
     });
-    this.pm2.on("proc", (e) => void this.#onProcEvent(e.name, e.event, e.exitCode));
-    await this.pm2.connect();
+    this.supervisor.on("proc", (e) => void this.#onProcEvent(e.name, e.event, e.exitCode, e.reason));
+    await this.supervisor.connect();
     await this.reconcile();
     this.#monitor = setInterval(() => {
-      if (this.#ticking) return; // a slow tick (or a wedged PM2) must not pile up
+      if (this.#ticking) return; // a slow tick must not pile up
       this.#ticking = true;
       void this.#tick().finally(() => (this.#ticking = false));
     }, 5_000);
@@ -233,12 +232,11 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   async shutdown(): Promise<void> {
     if (this.#monitor) clearInterval(this.#monitor);
-    if (this.#dumpTimer) clearTimeout(this.#dumpTimer);
-    await this.pm2.disconnect();
+    await this.supervisor.disconnect();
   }
 
   #idFromName(name: string): string | null {
-    if (name.startsWith(PM2_PREFIX)) return name.slice(PM2_PREFIX.length);
+    if (name.startsWith(PROC_PREFIX)) return name.slice(PROC_PREFIX.length);
     if (name.startsWith(INSTALL_PREFIX)) return name.slice(INSTALL_PREFIX.length);
     return null;
   }
@@ -271,15 +269,15 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- reconcile ---------------------------------------------------------------
 
-  /** Adopt dd:* processes PM2 is already running (§5 "Reconciliation on core startup"). */
+  /** Adopt dd:* processes the supervisor is already running (§5 "Reconciliation on core startup"). */
   async reconcile(): Promise<void> {
-    const all = await this.pm2.list();
+    const all = await this.supervisor.list();
     await this.#reconcileInstalls(all.filter((p) => p.name.startsWith(INSTALL_PREFIX)));
-    const procs = all.filter((p) => p.name.startsWith(PM2_PREFIX));
-    const unknown: Pm2Proc[] = [];
+    const procs = all.filter((p) => p.name.startsWith(PROC_PREFIX));
+    const unknown: SupervisedProc[] = [];
     const seen = new Set<string>();
     for (const proc of procs) {
-      const id = proc.name.slice(PM2_PREFIX.length);
+      const id = proc.name.slice(PROC_PREFIX.length);
       const row = this.registry.resolved(id);
       if (!row) {
         unknown.push(proc);
@@ -296,51 +294,55 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       s.expectedPort = proc.envPort ?? row.port;
       if (proc.envPort && proc.envPort !== row.port) s.portOverride = proc.envPort;
       s.command = this.#commandFor(row, row.port ?? 0).command;
-      if (proc.status === "online" || proc.status === "launching") {
+      if (proc.status === "online") {
         this.logs.note(id, "adopted running process after core restart");
         // The "ready" line was printed before we restarted; look for it in the log file.
         s.readyLineSeen = this.logs.read(id, 5000).some((l) => READY_LINE_RE.test(stripAnsi(l)));
         s.adopted = true;
         this.#set(id, { status: "starting" });
         void this.#readiness(id, s.generation, Date.now() + READY_TIMEOUT_MS);
+      } else if (proc.status === "waiting restart") {
+        // Between a crash and its automatic restart; the "online" event moves it on.
+        s.adopted = true;
+        this.#set(id, { status: "restarting", restartingAt: Date.now() });
       } else if (proc.status === "errored") {
-        await this.pm2.delete(proc.name);
+        await this.supervisor.delete(proc.name);
         this.registry.endRun(runId, "crash", proc.exitCode);
-        this.#set(id, { status: "crashed", error: "crashed (found errored in PM2)", runId: null, pid: null });
+        this.#set(id, { status: "crashed", error: "crashed (kept crashing while core was restarting)", runId: null, pid: null });
       } else {
-        await this.pm2.delete(proc.name);
+        await this.supervisor.delete(proc.name);
         this.registry.endRun(runId, "shutdown");
         this.#set(id, { status: "stopped", runId: null, pid: null });
       }
     }
-    // Runs still open in the DB for processes PM2 no longer has.
+    // Runs still open in the DB for processes the supervisor no longer has.
     for (const row of this.registry.list()) {
       if (seen.has(row.id)) continue;
       const open = this.registry.openRun(row.id);
       if (open) this.registry.endRun(open, "shutdown");
     }
     this.#unknown = unknown;
-    if (unknown.length) this.log.warn({ unknown: unknown.map((u) => u.name) }, "unknown dd:* processes in PM2");
+    if (unknown.length) this.log.warn({ unknown: unknown.map((u) => u.name) }, "unknown dd:* processes in the supervisor");
   }
 
   /**
-   * Install jobs outlive a core restart: keep tracking running ones (their exit event
-   * arrives on the bus as usual) and clean up ones that finished while core was down.
+   * Install jobs outlive a core restart: keep tracking running ones (the supervisor
+   * re-adopts them and reports their exit) and clean up ones that finished while core was down.
    */
-  async #reconcileInstalls(jobs: Pm2Proc[]): Promise<void> {
+  async #reconcileInstalls(jobs: SupervisedProc[]): Promise<void> {
     for (const job of jobs) {
       const id = job.name.slice(INSTALL_PREFIX.length);
       if (!this.registry.get(id)) {
-        await this.pm2.delete(job.name).catch(() => undefined);
+        await this.supervisor.delete(job.name).catch(() => undefined);
         continue;
       }
-      if (job.status === "online" || job.status === "launching") {
+      if (job.status === "online") {
         this.#installStarted.set(id, job.uptimeAt ?? Date.now());
         this.logs.note(id, "dependency install still running after core restart");
         this.#set(id, { installing: true, error: "Installing dependencies…" });
         continue;
       }
-      await this.pm2.delete(job.name).catch(() => undefined);
+      await this.supervisor.delete(job.name).catch(() => undefined);
       const ok = job.exitCode === 0;
       this.logs.note(id, ok ? "dependencies installed (while core was restarting)" : `install failed (exit code ${job.exitCode ?? "unknown"})`);
       this.registry.addEvent(
@@ -543,8 +545,8 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     if (!command) return { ok: false, error: `${id} has nothing to run` };
 
     const files = this.logs.ensureDir(id);
-    const name = pm2Name(id);
-    await this.pm2.delete(name); // clear any stale entry
+    const name = procName(id);
+    await this.supervisor.delete(name); // clear any stale entry
     const c3 = cancelled();
     if (c3) return c3;
     const env: Record<string, string> = {
@@ -577,41 +579,37 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     this.logs.note(id, `starting on port ${port}: ${command}`);
 
     try {
-      await this.pm2.start({
+      await this.supervisor.start({
         name,
         cwd: p.path,
         script: this.shell,
         args: ["-c", command],
-        interpreter: "none",
         env,
         autorestart: true,
-        max_restarts: 5,
-        min_uptime: 10_000,
-        exp_backoff_restart_delay: 1000,
-        treekill: true,
-        kill_timeout: 3000,
-        merge_logs: true,
-        out_file: files.out,
-        error_file: files.err,
-        log_file: files.combined,
-        ...(p.override.memoryRestartMB ? { max_memory_restart: `${p.override.memoryRestartMB}M` } : {}),
+        maxRestarts: MAX_RESTARTS,
+        minUptimeMs: 10_000,
+        restartDelayMs: 1000,
+        killTimeoutMs: 3000,
+        out: files.out,
+        err: files.err,
+        combined: files.combined,
+        ...(p.override.memoryRestartMB ? { maxMemoryBytes: p.override.memoryRestartMB * 1024 * 1024 } : {}),
       });
     } catch (err) {
-      const error = `PM2 failed to start ${id}: ${(err as Error).message}`;
+      const error = `failed to start ${id}: ${(err as Error).message}`;
       this.#set(id, { status: "crashed", error });
       return { ok: false, error };
     }
 
-    const proc = await this.pm2.describe(name);
+    const proc = await this.supervisor.describe(name);
     s.pid = proc?.pid || null;
     if (s.pid) await this.rememberPids(id, [s.pid]);
     s.runId = this.registry.startRun(id);
     this.registry.kvSet(`stoppedByUser:${id}`, null);
     this.registry.addEvent("start", id, { port, command }, source);
-    this.dumpSoon();
     this.emit("update", id);
 
-    // A stop that arrived during pm2.start is queued behind us and will clean up.
+    // A stop that arrived during supervisor.start is queued behind us and will clean up.
     void this.#readiness(id, gen, Date.now() + (opts.timeoutSec ?? 90) * 1000);
     return { ok: true };
   }
@@ -625,7 +623,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       if (s.status === "crashed" || s.status === "stopped") {
         return { ok: false, error: s.error ?? `${id} ${s.status}`, logs: collapseRepeats(this.logs.read(id, 80).map(stripAnsi)).slice(-50) };
       }
-      // Exited before ever becoming ready: report it now instead of after every PM2 retry.
+      // Exited before ever becoming ready: report it now instead of after every retry.
       if (s.status === "restarting" && !s.readyAt) {
         const diag = await this.diagnose(id);
         return {
@@ -690,7 +688,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
   async detectPorts(id: string): Promise<void> {
     const s = this.state(id);
     if (!s.pid) {
-      const proc = await this.pm2.describe(pm2Name(id));
+      const proc = await this.supervisor.describe(procName(id));
       s.pid = proc?.pid || null;
     }
     if (!s.pid) return;
@@ -801,17 +799,20 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     }
   }
 
-  // ---- PM2 events ----------------------------------------------------------------
+  // ---- supervisor events ---------------------------------------------------------
 
-  async #onProcEvent(name: string, event: string, exitCode: number | null): Promise<void> {
+  async #onProcEvent(name: string, event: string, exitCode: number | null, reason?: string): Promise<void> {
     if (name.startsWith(INSTALL_PREFIX)) return this.#onInstallEvent(name, event, exitCode);
-    if (!name.startsWith(PM2_PREFIX)) return;
-    const id = name.slice(PM2_PREFIX.length);
+    if (!name.startsWith(PROC_PREFIX)) return;
+    const id = name.slice(PROC_PREFIX.length);
     const s = this.peek(id);
     if (!s || s.stopRequested || s.status === "stopped" || s.status === "stopping" || s.status === "crashed") return;
     if (this.#locks.has(id)) return; // a start/stop owns the state; late events from the old process don't count
     if (event === "exit") {
-      this.logs.note(id, `process exited${exitCode !== null ? ` with code ${exitCode}` : ""}`);
+      this.logs.note(
+        id,
+        reason === "memory" ? "restarting: over its memory limit" : `process exited${exitCode !== null ? ` with code ${exitCode}` : ""}`,
+      );
       const now = Date.now();
       s.lastExitCode = exitCode;
       s.recentExits = [...s.recentExits.filter((t) => now - t < CRASH_WINDOW_MS), now];
@@ -823,10 +824,10 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
         void this.#markCrashed(id, exitCode);
         return;
       }
-      // PM2 marks it errored after too many unstable restarts; the monitor picks that up.
+      // The supervisor marks it errored after too many quick exits; this picks that up.
       setTimeout(() => void this.#checkCrashed(id), 1500);
     } else if (event === "online" && s.status === "restarting") {
-      const proc = await this.pm2.describe(name);
+      const proc = await this.supervisor.describe(name);
       s.pid = proc?.pid ?? s.pid;
       if (s.pid) await this.rememberPids(id, [s.pid]);
       s.restarts = proc?.restarts ?? s.restarts + 1;
@@ -838,7 +839,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
   async #checkCrashed(id: string): Promise<void> {
     const s = this.peek(id);
     if (!s || s.stopRequested || s.status !== "restarting") return;
-    const proc = await this.pm2.describe(pm2Name(id)).catch(() => null);
+    const proc = await this.supervisor.describe(procName(id)).catch(() => null);
     if (!proc || proc.status === "errored" || proc.status === "stopped") {
       await this.#markCrashed(id, proc?.exitCode ?? null);
     }
@@ -872,10 +873,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     this.#set(id, { status: "crashed", error, runId: null, pid: null, ports: [], primaryPort: null });
     this.emit("notify", { projectId: id, kind: "crash", title: `${id} crashed`, body: error });
     this.emit("routes");
-    // Keep the errored entry out of `pm2 ls` and the saved dump.
-    await this.pm2.delete(pm2Name(id)).catch(() => undefined);
+    // Drop the errored entry (and anything left of its process group).
+    await this.supervisor.delete(procName(id)).catch(() => undefined);
     await this.#killKnown(s);
-    this.dumpSoon();
   }
 
   /** Recognise common causes of a crash in recent output, so the UI can offer a fix. */
@@ -898,19 +898,19 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return null;
   }
 
-  /** Periodic check: PM2 status, port drift, laptop sleep/wake (§15). */
+  /** Periodic check: supervisor status, port drift, laptop sleep/wake (§15). */
   async #tick(): Promise<void> {
     const now = Date.now();
     const woke = now - this.#lastTick > 60_000;
     this.#lastTick = now;
-    let procs: Pm2Proc[];
+    let procs: SupervisedProc[];
     try {
-      procs = await this.pm2.list();
+      procs = await this.supervisor.list();
     } catch (err) {
-      this.log.error({ err }, "PM2 list failed; reconnecting");
+      this.log.error({ err }, "supervisor list failed; reconnecting");
       try {
-        await this.pm2.disconnect();
-        await this.pm2.connect();
+        await this.supervisor.disconnect();
+        await this.supervisor.connect();
       } catch {
         /* next tick */
       }
@@ -920,7 +920,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     for (const [id, s] of this.#state) {
       if (s.status === "stopped" || s.status === "stopping" || s.status === "crashed") continue;
       if (this.#locks.has(id)) continue; // a start/stop is in progress and owns the state
-      const proc = byName.get(pm2Name(id));
+      const proc = byName.get(procName(id));
       if (!proc || proc.status === "errored") {
         await this.#markCrashed(id, proc?.exitCode ?? null);
         continue;
@@ -930,7 +930,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
         await this.rememberPids(id, [proc.pid]);
       }
       s.restarts = proc.restarts;
-      // Recover if PM2's "online" event was missed (bus reconnect, or a late exit from an old process).
+      // Recover if the "online" event was missed (e.g. it came while a start/stop held the lock).
       if (s.status === "restarting" && proc.status === "online" && now - (s.restartingAt ?? 0) > 3000) {
         this.#set(id, { status: "starting", restartingAt: null, attemptAt: Date.now() });
         void this.#readiness(id, s.generation, Date.now() + READY_TIMEOUT_MS);
@@ -962,7 +962,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   async #stop(id: string, reason: StopReason, source: EventSource): Promise<void> {
     const s = this.state(id);
-    const name = pm2Name(id);
+    const name = procName(id);
     s.stopRequested = true;
     s.generation++;
     this.#set(id, { status: "stopping" });
@@ -973,11 +973,11 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     const p = this.registry.resolved(id);
 
     try {
-      await this.pm2.delete(name);
+      await this.supervisor.delete(name);
     } catch (err) {
-      this.log.error({ err, id }, "pm2 delete failed");
+      this.log.error({ err, id }, "supervisor delete failed");
     }
-    // Anything left from the tree is ours: kill it (detached children survive treekill).
+    // Anything left from the tree is ours: kill it (children that left the process group).
     await this.#killKnown(s);
 
     // Make sure the ports are actually free (§5 "Stopping").
@@ -1007,7 +1007,6 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     Object.assign(s, { ...fresh(), generation: s.generation, nodeVersion: s.nodeVersion });
     this.emit("update", id);
     this.emit("routes");
-    this.dumpSoon();
   }
 
   /** SIGKILL survivors of a run's tree, skipping any pid that now belongs to another process. */
@@ -1028,7 +1027,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- install job -----------------------------------------------------------------
 
-  /** Run `<pm> install` as a one-off PM2 job with streamed logs (§15). */
+  /** Run `<pm> install` as a one-off supervised job with streamed logs (§15). */
   async install(id: string, source: EventSource = "core"): Promise<{ ok: boolean; error?: string }> {
     const p = this.registry.resolved(id);
     if (!p) return { ok: false, error: `unknown project "${id}"` };
@@ -1041,18 +1040,18 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     const req = nodeVersionRequest(p.path, p.rootPath);
     const wrapped = wrapNodeVersion(command, req?.version ?? null, this.registry.config.current.settings.nodeVersionManager, this.#tools);
     this.logs.note(id, `installing dependencies in ${tildify(cwd)}: ${command}`);
-    await this.pm2.delete(`${INSTALL_PREFIX}${id}`);
-    await this.pm2.start({
+    await this.supervisor.delete(`${INSTALL_PREFIX}${id}`);
+    await this.supervisor.start({
       name: `${INSTALL_PREFIX}${id}`,
       cwd,
       script: this.shell,
       args: ["-c", wrapped.command],
-      interpreter: "none",
       env: { ...cleanEnv(process.env), PATH: this.#userPath, FORCE_COLOR: "1", CI: "1" },
       autorestart: false,
-      out_file: files.out,
-      error_file: files.err,
-      log_file: files.combined,
+      killTimeoutMs: 3000,
+      out: files.out,
+      err: files.err,
+      combined: files.combined,
     });
     this.#set(id, { installing: true, error: "Installing dependencies…" });
     this.#installStarted.set(id, Date.now());
@@ -1063,7 +1062,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
   async #onInstallEvent(name: string, event: string, exitCode: number | null): Promise<void> {
     if (event !== "exit") return;
     const id = name.slice(INSTALL_PREFIX.length);
-    await this.pm2.delete(name).catch(() => undefined);
+    await this.supervisor.delete(name).catch(() => undefined);
     const ok = exitCode === 0;
     this.logs.note(id, ok ? "dependencies installed" : `install failed (exit code ${exitCode})`);
     this.#set(id, { installing: false, error: ok ? null : `install failed (exit code ${exitCode})` });
@@ -1076,20 +1075,12 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     );
   }
 
-  // ---- persistence -----------------------------------------------------------------
-
-  /** Debounced `pm2 save` so a reboot restores exactly what is running now. */
-  dumpSoon(): void {
-    if (this.#dumpTimer) clearTimeout(this.#dumpTimer);
-    this.#dumpTimer = setTimeout(() => {
-      this.pm2.dump().catch((err) => this.log.warn({ err }, "pm2 dump failed"));
-    }, 2000);
-  }
+  // ---- unknown processes ------------------------------------------------------------
 
   /** Kill an unknown dd:* process the user chose to remove. */
   async deleteUnknown(name: string): Promise<void> {
-    if (!name.startsWith(PM2_PREFIX)) throw new Error("not a Devdock process");
-    await this.pm2.delete(name);
+    if (!name.startsWith(PROC_PREFIX)) throw new Error("not a Devdock process");
+    await this.supervisor.delete(name);
     this.#unknown = this.#unknown.filter((u) => u.name !== name);
   }
 }

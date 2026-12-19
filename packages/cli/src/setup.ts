@@ -4,8 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { connectInfo, ensureToken, expandHome, parseConfig, resolvePaths } from "@devdock/core/light";
-import { DevdockClient, type HealthInfo } from "@devdock/shared";
-import { bundled, openUrl, pm2, stableNode, suggestRoots, version, which } from "./system.js";
+import { DevdockClient } from "@devdock/shared";
+import { migratePm2, pm2EraDetected, pm2Home } from "./migrate.js";
+import { coreStart, health as probeHealth, serviceStatus, waitHealthy } from "./service.js";
+import { bundled, openUrl, stableNode, suggestRoots, version, which } from "./system.js";
 import { c } from "./ui.js";
 
 const ok = (s: string) => console.log(`${c.green("✓")} ${s}`);
@@ -64,40 +66,6 @@ profiles: {}
 `;
 }
 
-async function waitHealthy(timeoutMs: number): Promise<HealthInfo | null> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const info = connectInfo();
-    if (info.token) {
-      try {
-        return await new DevdockClient({ baseUrl: info.baseUrl, token: info.token, source: "cli" }).request<HealthInfo>("GET", "/health", undefined, 2000);
-      } catch {
-        /* not yet */
-      }
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return null;
-}
-
-export function coreStart(): void {
-  const { daemon } = bundled();
-  if (!fs.existsSync(daemon)) throw new Error(`core is not built (${daemon}). Run \`pnpm build\` in the Devdock repo.`);
-  pm2(["delete", "devdock-core"]);
-  const r = pm2([
-    "start",
-    daemon,
-    "--name",
-    "devdock-core",
-    "--interpreter",
-    stableNode(),
-    "--max-memory-restart",
-    "400M",
-    "--time",
-  ]);
-  if (r.code !== 0) throw new Error(`pm2 start failed:\n${r.out}`);
-}
-
 export async function setup(opts: { yes?: boolean; roots?: string }): Promise<void> {
   const yes = Boolean(opts.yes);
   const paths = resolvePaths();
@@ -107,7 +75,6 @@ export async function setup(opts: { yes?: boolean; roots?: string }): Promise<vo
   const major = Number(process.versions.node.split(".")[0]);
   if (major < 22) throw new Error(`Node 22+ is required (found ${process.version})`);
   ok(`Node ${process.version}`);
-  ok(`PM2 ${version(process.execPath, [bundled().pm2, "--version"]) ?? "(bundled)"}`);
   let caddy = which("caddy");
   if (!caddy) {
     if (process.platform === "darwin" && which("brew") && (await confirm("Caddy is not installed. Install it with Homebrew?", true, yes))) {
@@ -141,10 +108,20 @@ export async function setup(opts: { yes?: boolean; roots?: string }): Promise<vo
   ensureToken(paths.tokenFile);
   ok(`API token at ${paths.tokenFile} (mode 600)`);
 
-  step("4. Background services (PM2)");
-  coreStart();
-  ok("devdock-core registered in PM2");
-  const health = await waitHealthy(30_000);
+  step("4. Background service");
+  if (pm2EraDetected()) {
+    console.log(`An earlier Devdock build runs under PM2 (${pm2Home()}). Devdock now supervises its own processes.`);
+    if (await confirm("Move Devdock out of PM2 now? (other PM2 processes are left alone)", true, yes)) {
+      await migratePm2();
+    } else {
+      bad("skipped: the PM2-era core still holds the API port. Run `devdock migrate-pm2` when ready.");
+      return;
+    }
+  }
+  const health = await coreStart();
+  const svc = serviceStatus();
+  if (svc.mode === "pidfile") ok(`devdock-core started in the background (pidfile ${svc.file}; not started at login)`);
+  else ok(`devdock-core installed as a login service (${svc.mode}: ${svc.file})`);
   if (!health) {
     bad("core didn't come up within 30s. Check `devdock core logs`.");
     return;
@@ -152,33 +129,11 @@ export async function setup(opts: { yes?: boolean; roots?: string }): Promise<vo
   ok(`core is running (pid ${health.pid})`);
   if (health.caddy.ok) ok(`Caddy proxy is running${health.caddy.error ? ` (${health.caddy.error})` : ""}`);
   else warn(`Caddy: ${health.caddy.error ?? "not running"}`);
+  ok("dev server logs rotate at 10MB (Devdock does it itself)");
 
-  const rotate = pm2(["describe", "pm2-logrotate"]);
-  if (rotate.code !== 0 || /doesn't exist/i.test(rotate.out)) {
-    const r = pm2(["install", "pm2-logrotate"]);
-    if (r.code === 0) {
-      pm2(["set", "pm2-logrotate:max_size", "10M"]);
-      pm2(["set", "pm2-logrotate:retain", "5"]);
-      ok("pm2-logrotate installed (10MB × 5 files)");
-    } else warn("could not install pm2-logrotate (logs won't rotate)");
-  } else ok("pm2-logrotate already installed");
-
-  pm2(["save"]);
-  ok("process list saved (pm2 save)");
-
-  step("5. Start on login/boot");
-  const startup = pm2(["startup"]);
-  const sudoCmd = /(sudo .+)$/m.exec(startup.out)?.[1];
-  if (sudoCmd) {
-    console.log("PM2 needs one privileged command to start at boot:");
-    console.log(`  ${c.cyan(sudoCmd)}`);
-    if (!yes && process.stdin.isTTY && (await confirm("Run it now? (asks for your password)", true, false))) {
-      const r = spawnSync("/bin/sh", ["-c", sudoCmd], { stdio: "inherit" });
-      if (r.status === 0) ok("startup script installed");
-      else warn("startup command failed; you can run it later");
-    }
-  } else if (/already|success/i.test(startup.out)) ok("startup already configured");
-  else warn(startup.out.trim().split("\n").slice(-3).join("\n"));
+  step("5. Start on login");
+  if (svc.atLogin) ok(`starts at login (no sudo needed); dev servers that were running come back with it`);
+  else warn("not started at login in this mode; run `devdock core start` after a reboot");
 
   step("6. HTTPS");
   if (health.https.enabled && health.https.trusted === false) {
@@ -274,28 +229,22 @@ export async function doctor(): Promise<boolean> {
     }
   } else warn(`no config yet; run devdock setup`);
 
-  const list = pm2(["jlist"]);
-  let procs: { name: string; pm2_env?: { status?: string } }[] = [];
-  try {
-    procs = JSON.parse(list.out.slice(list.out.indexOf("["))) as typeof procs;
-    ok(`PM2 daemon reachable (${procs.length} processes)`);
-  } catch {
+  const svc = serviceStatus(paths);
+  if (svc.mode === "pidfile") ok(`core runs in pidfile mode (${svc.file})${svc.running ? `, pid ${svc.pid}` : ""}`);
+  else if (!svc.installed) {
     healthy = false;
-    bad("PM2 daemon not reachable");
-  }
-  const apiUp = (await waitHealthy(1500)) !== null;
-  for (const name of ["devdock-core", "devdock-caddy"]) {
-    const p = procs.find((x) => x.name === name);
-    if (p?.pm2_env?.status === "online") ok(`${name} online`);
-    else if (name === "devdock-core" && apiUp) {
-      warn("devdock-core is answering but isn't managed by PM2, so it won't survive a reboot (run `devdock core start`)");
-    } else {
+    bad(`login service not installed (${svc.mode}); run \`devdock core start\``);
+  } else ok(`login service installed (${svc.mode}: ${svc.file})${svc.atLogin ? "" : c.yellow(" but not enabled")}`);
+  if (svc.running) ok(`devdock-core running (pid ${svc.pid})`);
+  else {
+    const h = await probeHealth(1500);
+    if (h) warn(`a devdock-core (pid ${h.pid}) answers but isn't managed by the ${svc.mode} service${pm2EraDetected() ? "; it looks like the PM2-era core: run `devdock migrate-pm2`" : ""}`);
+    else {
       healthy = false;
-      bad(`${name} ${p ? p.pm2_env?.status : "not registered"}`);
+      bad("devdock-core is not running: `devdock core start`");
     }
   }
-  const managed = procs.filter((p) => p.name.startsWith("dd:"));
-  ok(`${managed.length} managed dev servers in PM2`);
+  if (pm2EraDetected()) warn(`PM2 still has entries from the PM2-based Devdock (${pm2Home()}): run \`devdock migrate-pm2\``);
 
   const health = await waitHealthy(3000);
   if (!health) {

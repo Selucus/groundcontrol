@@ -160,7 +160,7 @@ describe("command building", () => {
 });
 
 describe("environment cleaning", () => {
-  it("drops PM2-injected lowercase vars but keeps proxies", () => {
+  it("drops process-manager-injected lowercase vars but keeps proxies", () => {
     const env = cleanEnv({ PATH: "/bin", pm_id: "3", name: "devdock-core", status: "online", https_proxy: "x", PM2_USAGE: "1", HOME: "/h" });
     expect(env).toEqual({ PATH: "/bin", https_proxy: "x", HOME: "/h" });
   });

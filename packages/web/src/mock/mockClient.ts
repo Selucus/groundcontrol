@@ -412,7 +412,7 @@ export class MockClient implements Api {
       version: "0.1.0-mock",
       pid: 4242,
       uptimeSec: 3 * 86400 + 5000,
-      pm2: { ok: true },
+      supervisor: { ok: true },
       caddy: { ok: true, httpPort: 8190, httpsPort: 8443 },
       https: { enabled: true, trusted: this.#trusted },
       config: { ok: false, errors: [{ message: 'projects.storefront.port: port 4104 is also pinned by "docs"', line: 42 }] },

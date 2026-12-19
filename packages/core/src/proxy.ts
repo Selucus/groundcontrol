@@ -4,14 +4,14 @@ import net from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { Logger } from "pino";
-import type { Pm2Bridge } from "./pm2.js";
+import type { Supervisor } from "./supervisor.js";
 import { sleep } from "./proc.js";
 
 const exec = promisify(execFile);
 
 /** Caddy admin address; overridable so a sandbox Devdock can run its own Caddy. */
 export const CADDY_ADMIN = process.env.DEVDOCK_CADDY_ADMIN ?? "localhost:2019";
-export const CADDY_PM2_NAME = "devdock-caddy";
+export const CADDY_PROC_NAME = "devdock-caddy";
 /** admin.origins is set, so Caddy requires a matching Origin on every admin call. */
 const ADMIN_HEADERS = { origin: `http://${CADDY_ADMIN}` };
 
@@ -218,7 +218,7 @@ export function portFromBindError(err: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Runs Caddy under PM2 and pushes whole configs to its admin API (§8). */
+/** Runs Caddy under the supervisor and pushes whole configs to its admin API (§8). */
 export class ProxyManager {
   #status: ProxyStatus = { ok: false, httpPort: null, httpsPort: null, trusted: null };
   #timer: NodeJS.Timeout | null = null;
@@ -233,7 +233,7 @@ export class ProxyManager {
   #healing = false;
 
   constructor(
-    private readonly pm2: Pm2Bridge,
+    private readonly supervisor: Supervisor,
     private readonly log: Logger,
     private readonly configFile: string,
     private readonly input: () => ProxyInput,
@@ -260,7 +260,7 @@ export class ProxyManager {
     return p.http !== i.httpPort || (i.https && p.https !== i.httpsPort);
   }
 
-  /** Make sure the devdock-caddy PM2 process exists and answers on its admin API. */
+  /** Make sure the supervised devdock-caddy process exists and answers on its admin API. */
   async ensureRunning(caddyPath: string | null, userPath: string): Promise<void> {
     this.#caddyPath = caddyPath;
     this.#userPath = userPath;
@@ -277,30 +277,29 @@ export class ProxyManager {
     this.#writeConfig(this.#bootConfig());
 
     if (await this.#adminUp()) return;
-    const existing = await this.pm2.describe(CADDY_PM2_NAME);
+    const existing = await this.supervisor.describe(CADDY_PROC_NAME);
     if (existing?.status === "online") {
       // Possibly still booting; give it a moment before replacing it.
       for (let i = 0; i < 8 && !(await this.#adminUp()); i++) await sleep(250);
       if (await this.#adminUp()) return;
     }
-    await this.pm2.delete(CADDY_PM2_NAME);
+    await this.supervisor.delete(CADDY_PROC_NAME);
     this.#active = null; // a fresh Caddy listens nowhere until the next push
-    await this.pm2.start({
-      name: CADDY_PM2_NAME,
+    await this.supervisor.start({
+      name: CADDY_PROC_NAME,
       cwd: path.dirname(this.configFile),
       script: caddyPath,
       args: ["run", "--config", this.configFile],
-      interpreter: "none",
       autorestart: true,
-      max_restarts: 10,
+      maxRestarts: 10,
       env: { PATH: userPath, HOME: process.env.HOME ?? "" },
     });
     for (let i = 0; i < 40 && !(await this.#adminUp()); i++) await sleep(250);
   }
 
   /**
-   * Caddy only ever boots with the admin API, so if PM2 restarts it (crash, `pm2
-   * resurrect`) it comes back with no routes. Notice that and push again; also move
+   * Caddy only ever boots with the admin API, so if the supervisor restarts it (crash,
+   * reboot) it comes back with no routes. Notice that and push again; also move
    * back to the preferred ports once they come free.
    */
   startWatchdog(): void {

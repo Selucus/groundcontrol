@@ -1,5 +1,5 @@
 /**
- * Integration tests against a real PM2 daemon in a private PM2_HOME (§17).
+ * Integration tests against the real supervisor (real processes) in a private state dir (§17).
  * Set DEVDOCK_STOP_LOOPS=50 to run the acceptance-criterion stop loop in full.
  */
 import { execFileSync } from "node:child_process";
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import pino from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-process.env.PM2_HOME = fs.mkdtempSync("/tmp/ddi-");
+const SUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "ddi-"));
 const LOOPS = Number(process.env.DEVDOCK_STOP_LOOPS ?? 5);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(here, "../../../fixtures");
@@ -19,7 +19,7 @@ const log = pino({ level: process.env.DEBUG ? "debug" : "silent" });
 
 type Mods = {
   Runtime: typeof import("../src/runtime.js").Runtime;
-  Pm2Bridge: typeof import("../src/pm2.js").Pm2Bridge;
+  Supervisor: typeof import("../src/supervisor.js").Supervisor;
   LogService: typeof import("../src/logs.js").LogService;
   Registry: typeof import("../src/registry.js").Registry;
   ConfigStore: typeof import("../src/config/store.js").ConfigStore;
@@ -31,7 +31,7 @@ let m: Mods;
 let dir: string;
 let runtime: InstanceType<Mods["Runtime"]>;
 let registry: InstanceType<Mods["Registry"]>;
-let bridge: InstanceType<Mods["Pm2Bridge"]>;
+let bridge: InstanceType<Mods["Supervisor"]>;
 let logs: InstanceType<Mods["LogService"]>;
 const BASE = 4700 + Math.floor(Math.random() * 200);
 const FIXED = BASE + 250;
@@ -62,11 +62,11 @@ function add(id: string): void {
 
 const describeIf = process.platform === "win32" ? describe.skip : describe;
 
-describeIf("runtime with real PM2", () => {
+describeIf("runtime with the real supervisor", () => {
   beforeAll(async () => {
     m = {
       Runtime: (await import("../src/runtime.js")).Runtime,
-      Pm2Bridge: (await import("../src/pm2.js")).Pm2Bridge,
+      Supervisor: (await import("../src/supervisor.js")).Supervisor,
       LogService: (await import("../src/logs.js")).LogService,
       Registry: (await import("../src/registry.js")).Registry,
       ConfigStore: (await import("../src/config/store.js")).ConfigStore,
@@ -84,7 +84,7 @@ describeIf("runtime with real PM2", () => {
     config.load();
     registry = new m.Registry(m.openDb(":memory:"), config);
     for (const id of ["simple-server", "child-spawner", "port-ignorer", "crasher", "slow-starter", "noisy-logger"]) add(id);
-    bridge = new m.Pm2Bridge();
+    bridge = new m.Supervisor(SUP_DIR);
     logs = new m.LogService(path.join(dir, ".logs"));
     runtime = new m.Runtime(registry, bridge, logs, m.platform(), log, "/bin/sh");
     await runtime.init(process.env.PATH ?? "");
@@ -93,14 +93,12 @@ describeIf("runtime with real PM2", () => {
   afterAll(async () => {
     try {
       for (const p of await bridge.list()) await bridge.delete(p.name);
-      const pm2 = (await import("pm2")).default;
-      await new Promise<void>((r) => pm2.killDaemon(() => r()));
       await runtime.shutdown();
     } catch {
       /* best effort */
     }
     fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(process.env.PM2_HOME!, { recursive: true, force: true });
+    fs.rmSync(SUP_DIR, { recursive: true, force: true });
   }, 60_000);
 
   it("starts a server on its assigned port and stops it, freeing the port", async () => {
@@ -187,10 +185,10 @@ describeIf("runtime with real PM2", () => {
     const t0 = Date.now();
     const r = await runtime.start("crasher", { waitUntilReady: true, timeoutSec: 90 });
     expect(r.ok).toBe(false);
-    expect(Date.now() - t0).toBeLessThan(15_000); // not after all of PM2's retries
+    expect(Date.now() - t0).toBeLessThan(15_000); // not after all of the supervisor's retries
     expect(r.error).toMatch(/exited with code 1 before becoming ready/);
     expect(r.logs?.join("\n")).toContain("fatal: something went wrong");
-    // PM2 keeps retrying in the background; after max_restarts it's crashed.
+    // The supervisor keeps retrying in the background; after maxRestarts it's crashed.
     for (let i = 0; i < 120 && runtime.state("crasher").status !== "crashed"; i++) await new Promise((res) => setTimeout(res, 500));
     expect(runtime.state("crasher").status).toBe("crashed");
     expect(registry.events({ projectId: "crasher", types: ["crash"] })).toHaveLength(1);
@@ -231,17 +229,33 @@ describeIf("runtime with real PM2", () => {
     const pid = runtime.state("noisy-logger").pid;
     const readyEvents = () => registry.events({ projectId: "noisy-logger", types: ["ready"] }).length;
     const before = readyEvents();
-    // A fresh Runtime is what a restarted core would build.
-    const fresh = new m.Runtime(registry, bridge, new m.LogService(path.join(dir, ".logs")), m.platform(), log, "/bin/sh");
-    await fresh.reconcile();
-    const s = fresh.state("noisy-logger");
-    expect(s.pid).toBe(pid);
-    expect(fresh.state("simple-server").status).toBe("stopped");
-    const ready = await fresh.waitReady("noisy-logger", 20_000);
-    expect(ready.ok).toBe(true);
-    // Already ready before the restart: no second "ready in <whole uptime>" event.
-    expect(readyEvents()).toBe(before);
-    await fresh.stop("noisy-logger", "user");
-    expect(runtime.state("noisy-logger").status).not.toBe("crashed");
+    // A restarted core: the old supervisor goes away (processes keep running), and a
+    // fresh Supervisor + Runtime re-adopt them from the persisted process table.
+    await bridge.disconnect();
+    const sup2 = new m.Supervisor(SUP_DIR);
+    const logs2 = new m.LogService(path.join(dir, ".logs"));
+    const fresh = new m.Runtime(registry, sup2, logs2, m.platform(), log, "/bin/sh");
+    await fresh.init(process.env.PATH ?? "");
+    bridge = sup2;
+    try {
+      const s = fresh.state("noisy-logger");
+      expect(s.pid).toBe(pid);
+      expect(fresh.state("simple-server").status).toBe("stopped");
+      const ready = await fresh.waitReady("noisy-logger", 20_000);
+      expect(ready.ok).toBe(true);
+      // Already ready before the restart: no second "ready in <whole uptime>" event.
+      expect(readyEvents()).toBe(before);
+      // Its output still streams into the new core.
+      let lines = 0;
+      logs2.on("line", (l) => void (l.projectId === "noisy-logger" && lines++));
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(lines).toBeGreaterThan(100);
+      const port = s.expectedPort!;
+      expect(port).toBeGreaterThan(0);
+      await fresh.stop("noisy-logger", "user");
+      expect(listening(port)).toBe(false);
+    } finally {
+      await fresh.shutdown();
+    }
   }, 60_000);
 });

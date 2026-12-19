@@ -11,8 +11,6 @@ import { Scanner } from "../src/scanner.js";
 import { IdleManager, type ActivityTracker } from "../src/monitor.js";
 import type { Runtime, RunState } from "../src/runtime.js";
 
-// PM2's module pings its daemon socket on import; keep that path short and private.
-process.env.PM2_HOME = fs.mkdtempSync("/tmp/ddt-");
 const log = pino({ level: "silent" });
 
 function tmp(prefix: string): string {
@@ -63,7 +61,7 @@ let apiApp: import("../src/app.js").App;
 
   const auth = () => ({ authorization: `Bearer ${token}` });
 
-  it("refuses lifecycle changes until the runtime has re-adopted PM2's processes", async () => {
+  it("refuses lifecycle changes until the runtime has re-adopted the supervisor's processes", async () => {
     const stop = await api.request("/api/v1/projects/blog/stop", { method: "POST", headers: { host: "127.0.0.1:7777", ...auth() } }, env);
     expect(stop.status).toBe(503);
     expect((await stop.json()).error).toBe("Devdock core is starting");

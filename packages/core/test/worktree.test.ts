@@ -9,8 +9,6 @@ import { openDb } from "../src/db/index.js";
 import { resolvePaths } from "../src/paths.js";
 import { worktreeInfo, worktreeSlug } from "../src/project/worktree.js";
 
-// PM2's module pings its daemon socket on import; keep that path short and private.
-process.env.PM2_HOME = fs.mkdtempSync("/tmp/ddw-");
 const log = pino({ level: "silent" });
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "ignore", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 

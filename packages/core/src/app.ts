@@ -21,7 +21,6 @@ import { LogService } from "./logs.js";
 import { ActivityTracker, IdleManager, MetricsSampler } from "./monitor.js";
 import { expandHome, type DevdockPaths } from "./paths.js";
 import { platform, type Platform } from "./platform/index.js";
-import { Pm2Bridge } from "./pm2.js";
 import { DASHBOARD_HOST, ProxyManager, type RouteSpec } from "./proxy.js";
 import { projectNeedsInstall } from "./project/detect.js";
 import { worktreeInfo, worktreeSlug } from "./project/worktree.js";
@@ -29,6 +28,7 @@ import { applyRemoveProject } from "./config/parse.js";
 import { Registry, type ResolvedProject } from "./registry.js";
 import { Runtime, type RunState } from "./runtime.js";
 import { Scanner } from "./scanner.js";
+import { Supervisor } from "./supervisor.js";
 import { userShellPath } from "./env.js";
 
 export const VERSION = "1.0.0";
@@ -43,7 +43,7 @@ export interface AppEvents {
  */
 export class App extends EventEmitter<AppEvents> {
   readonly plat: Platform = platform();
-  readonly pm2 = new Pm2Bridge();
+  readonly supervisor: Supervisor;
   readonly registry: Registry;
   readonly logs: LogService;
   readonly runtime: Runtime;
@@ -54,7 +54,7 @@ export class App extends EventEmitter<AppEvents> {
   readonly idle: IdleManager;
   readonly startedAt = Date.now();
   readonly shell: string;
-  #pm2Error: string | undefined;
+  #supervisorError: string | undefined;
   #statusTimers = new Map<string, NodeJS.Timeout>();
   #ready = false;
   #readyWaiters = new Set<() => void>();
@@ -69,12 +69,15 @@ export class App extends EventEmitter<AppEvents> {
   ) {
     super();
     this.shell = this.plat.defaultShell();
+    this.supervisor = new Supervisor(paths.supervisorDir, {
+      onWarn: (msg, err) => log.warn({ err }, msg),
+    });
     this.registry = new Registry(db, config);
     this.logs = new LogService(path.join(paths.stateDir, "projects"));
-    this.runtime = new Runtime(this.registry, this.pm2, this.logs, this.plat, log.child({ c: "runtime" }), this.shell);
+    this.runtime = new Runtime(this.registry, this.supervisor, this.logs, this.plat, log.child({ c: "runtime" }), this.shell);
     this.runtime.envFor = (p, port) => this.#projectEnv(p, port);
     this.scanner = new Scanner(this.registry, log.child({ c: "scanner" }));
-    this.proxy = new ProxyManager(this.pm2, log.child({ c: "proxy" }), path.join(paths.configDir, "caddy.json"), () => {
+    this.proxy = new ProxyManager(this.supervisor, log.child({ c: "proxy" }), path.join(paths.configDir, "caddy.json"), () => {
       const s = this.config.current.settings;
       return {
         tld: s.tld,
@@ -137,8 +140,8 @@ export class App extends EventEmitter<AppEvents> {
       this.proxy.schedule();
     });
     this.config.on("invalid", () => this.emit("message", { type: "health", health: this.healthSync() }, "health"));
-    this.pm2.on("disconnected", () => {
-      this.log.warn("lost the connection to PM2");
+    this.supervisor.on("disconnected", () => {
+      this.log.warn("process supervisor stopped");
       this.emit("message", { type: "health", health: this.healthSync() }, "health");
     });
   }
@@ -174,7 +177,7 @@ export class App extends EventEmitter<AppEvents> {
   }
 
   /**
-   * True once the runtime has re-adopted what PM2 is running. Until then the API
+   * True once the runtime has re-adopted what the supervisor is running. Until then the API
    * refuses lifecycle changes: a start before reconciliation would race the adoption.
    */
   get ready(): boolean {
@@ -209,8 +212,8 @@ export class App extends EventEmitter<AppEvents> {
     try {
       await this.runtime.init(userPath);
     } catch (err) {
-      this.#pm2Error = (err as Error).message;
-      this.log.error({ err }, "PM2 unavailable");
+      this.#supervisorError = (err as Error).message;
+      this.log.error({ err }, "process supervisor unavailable");
       throw err;
     }
     this.markReady();
@@ -469,11 +472,11 @@ export class App extends EventEmitter<AppEvents> {
     const s = this.config.current.settings;
     const ps = this.proxy.status;
     return {
-      ok: this.pm2.connected && ps.ok && this.config.errors.length === 0,
+      ok: this.supervisor.connected && ps.ok && this.config.errors.length === 0,
       version: VERSION,
       pid: process.pid,
       uptimeSec: Math.round((Date.now() - this.startedAt) / 1000),
-      pm2: { ok: this.pm2.connected, ...(this.#pm2Error ? { error: this.#pm2Error } : {}) },
+      supervisor: { ok: this.supervisor.connected, ...(this.#supervisorError ? { error: this.#supervisorError } : {}) },
       caddy: { ok: ps.ok, ...(ps.error ? { error: ps.error } : {}), httpPort: ps.httpPort, httpsPort: ps.httpsPort },
       https: { enabled: s.https, trusted: ps.trusted },
       config: { ok: this.config.errors.length === 0, errors: this.config.errors.map((e) => ({ message: e.message, ...(e.line ? { line: e.line } : {}) })), path: this.paths.configFile },

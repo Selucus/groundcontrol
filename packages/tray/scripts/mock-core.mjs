@@ -144,7 +144,7 @@ const health = () => ({
   version: "0.0.0-mock",
   pid: process.pid,
   uptimeSec: Math.round(process.uptime()),
-  pm2: { ok: true },
+  supervisor: { ok: true },
   caddy: { ok: true, httpPort: 80, httpsPort: 443 },
   https: { enabled: true, trusted: true },
   config: { ok: true, errors: [] },

@@ -26,11 +26,11 @@ export function HealthIndicator() {
     );
   }
 
-  const pm2: Level = health.pm2.ok ? "ok" : "bad";
+  const sup: Level = health.supervisor.ok ? "ok" : "bad";
   const caddy: Level = health.caddy.ok ? "ok" : "bad";
   const https: Level = !health.https.enabled ? "off" : health.https.trusted === false ? "warn" : "ok";
   const cfg: Level = health.config.ok ? "ok" : "bad";
-  const levels = [pm2, caddy, https, cfg];
+  const levels = [sup, caddy, https, cfg];
   const worst: Level = !connected ? "bad" : levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "ok";
   const summary = worst === "ok" ? "all good" : worst === "warn" ? "needs attention" : "problem";
   const proxyPorts = [health.caddy.httpPort && `:${health.caddy.httpPort}`, health.caddy.httpsPort && `:${health.caddy.httpsPort} (HTTPS)`].filter(Boolean).join(" · ");
@@ -42,7 +42,7 @@ export function HealthIndicator() {
       trigger={({ open, toggle }) => (
         <button
           onClick={toggle}
-          aria-label={`System health: ${summary}. PM2 ${health.pm2.ok ? "running" : "down"}, Caddy ${health.caddy.ok ? "running" : "down"}, HTTPS ${
+          aria-label={`System health: ${summary}. Processes ${health.supervisor.ok ? "running" : "down"}, Caddy ${health.caddy.ok ? "running" : "down"}, HTTPS ${
             https === "off" ? "off" : https === "warn" ? "not trusted" : "ok"
           }${cfg === "bad" ? ", config has errors" : ""}`}
           aria-haspopup="dialog"
@@ -57,8 +57,8 @@ export function HealthIndicator() {
           </span>
           <span className="hidden items-center gap-2 min-[1600px]:flex">
             <span className="flex items-center gap-1">
-              <Dot level={pm2} />
-              PM2
+              <Dot level={sup} />
+              Processes
             </span>
             <span className="flex items-center gap-1">
               <Dot level={caddy} />
@@ -85,7 +85,7 @@ export function HealthIndicator() {
           </div>
           <Section title="Services">
             <Line level={connected ? "ok" : "bad"} label="Core" value={connected ? `v${health.version} · pid ${health.pid} · up ${fmtDuration(health.uptimeSec * 1000)}` : "unreachable"} />
-            <Line level={pm2} label="PM2" value={health.pm2.ok ? "running" : (health.pm2.error ?? "down")} />
+            <Line level={sup} label="Processes" value={health.supervisor.ok ? "running" : (health.supervisor.error ?? "down")} />
             <Line level={caddy} label="Caddy" value={health.caddy.ok ? (proxyPorts ? `proxy on ${proxyPorts}` : "running") : (health.caddy.error ?? "down")} />
             <Line
               level={https}

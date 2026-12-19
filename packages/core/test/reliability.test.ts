@@ -1,5 +1,5 @@
 /**
- * Lifecycle races and limits, against a scripted fake PM2 (no daemon), plus the
+ * Lifecycle races and limits, against a scripted fake supervisor (no processes), plus the
  * log buffer, proxy port helpers and wake-route policy.
  */
 import { EventEmitter } from "node:events";
@@ -13,7 +13,7 @@ import { applyRemoveProject } from "../src/config/parse.js";
 import { openDb } from "../src/db/index.js";
 import { LogService } from "../src/logs.js";
 import { platform } from "../src/platform/index.js";
-import type { Pm2Bridge, Pm2Proc } from "../src/pm2.js";
+import type { Supervisor, SupervisedProc } from "../src/supervisor.js";
 import { portFree, portFromBindError } from "../src/proxy.js";
 import { Registry } from "../src/registry.js";
 import { MAX_RESTARTS, Runtime } from "../src/runtime.js";
@@ -21,8 +21,8 @@ import { MAX_RESTARTS, Runtime } from "../src/runtime.js";
 const log = pino({ level: "silent" });
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-class FakePm2 extends EventEmitter {
-  procs = new Map<string, Pm2Proc>();
+class FakeSupervisor extends EventEmitter {
+  procs = new Map<string, SupervisedProc>();
   calls: string[] = [];
   connected = true;
   async connect() {}
@@ -31,7 +31,6 @@ class FakePm2 extends EventEmitter {
     this.calls.push(`start ${o.name}`);
     this.procs.set(o.name, {
       name: o.name,
-      pmId: 1,
       pid: 0,
       status: "online",
       restarts: 0,
@@ -61,10 +60,10 @@ class FakePm2 extends EventEmitter {
   }
 }
 
-describe("runtime lifecycle (fake PM2)", () => {
+describe("runtime lifecycle (fake supervisor)", () => {
   let dir: string;
   let registry: Registry;
-  let fake: FakePm2;
+  let fake: FakeSupervisor;
   let runtime: Runtime;
 
   const add = (id: string) =>
@@ -93,8 +92,8 @@ describe("runtime lifecycle (fake PM2)", () => {
     config.load();
     registry = new Registry(openDb(":memory:"), config);
     for (const id of ["loop", "racer", "app", "db", "adopt", "inst"]) add(id);
-    fake = new FakePm2();
-    runtime = new Runtime(registry, fake as unknown as Pm2Bridge, new LogService(path.join(dir, ".logs")), platform(), log, "/bin/sh");
+    fake = new FakeSupervisor();
+    runtime = new Runtime(registry, fake as unknown as Supervisor, new LogService(path.join(dir, ".logs")), platform(), log, "/bin/sh");
     await runtime.init(process.env.PATH ?? "");
   }, 30_000);
   afterAll(async () => {
@@ -102,10 +101,10 @@ describe("runtime lifecycle (fake PM2)", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it("gives up on a slow crash-looper that PM2 would restart forever", async () => {
+  it("gives up on a slow crash-looper that the supervisor would restart forever", async () => {
     expect((await runtime.start("loop")).ok).toBe(true);
     await tick(10);
-    // Each attempt "ran" long enough that PM2's min_uptime never trips max_restarts.
+    // Each attempt "ran" long enough that the supervisor's minUptime never trips maxRestarts.
     runtime.state("loop").readyAt = Date.now();
     for (let i = 0; i < MAX_RESTARTS; i++) {
       fake.exit("dd:loop");

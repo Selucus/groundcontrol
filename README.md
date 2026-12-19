@@ -2,10 +2,10 @@
 
 # Devdock
 
-A personal manager for local dev servers. Devdock finds your projects, runs them in the background under PM2, gives each one a stable port and a nice URL (`https://blog.localhost`), and shows status, real ports, RAM/CPU, logs and idle time in a web dashboard, a menu-bar tray app, a CLI, and an MCP server for AI agents.
+A personal manager for local dev servers. Devdock finds your projects, runs them in the background under its own process supervisor, gives each one a stable port and a nice URL (`https://blog.localhost`), and shows status, real ports, RAM/CPU, logs and idle time in a web dashboard, a menu-bar tray app, a CLI, and an MCP server for AI agents.
 
 - **Zero config:** point it at a folder and every `package.json` with a dev script turns up in the inbox.
-- **Reliable:** PM2 owns the processes. Stopping kills the whole process tree and checks that the port is really free. It survives terminal closes, core restarts and reboots.
+- **Reliable:** dev servers run detached from Devdock itself, so they survive terminal closes and core restarts, crashes and upgrades. Stopping kills the whole process tree and checks that the port is really free. Core starts at login and brings back what was running.
 - **Stable ports and URLs:** each project keeps a port from `4100-4999`. Vite, Next, Astro, Nuxt, SvelteKit and Remix get the right `--port` flag, and Caddy serves `https://<id>.localhost`.
 - **Scale to zero:** idle projects can stop themselves. Visiting a stopped project's URL starts it again, and the page reloads once the server is ready.
 - **Agent-friendly:** the MCP tools let Claude Code and other agents start a project and get a working URL in one call.
@@ -24,8 +24,8 @@ The setup wizard:
 
 1. Links `devdock` and `devdock-mcp` into a folder on your `PATH`.
 2. Writes `~/.config/devdock/config.yaml` and an API token.
-3. Starts `devdock-core` (and Caddy) under PM2 and installs `pm2-logrotate`.
-4. Prints the one `sudo` command PM2 needs to start at boot.
+3. Installs `devdock-core` as a login service and starts it (and Caddy). No `sudo`: on macOS it's a LaunchAgent (`~/Library/LaunchAgents/dev.devdock.core.plist`), on Linux a systemd user unit (`~/.config/systemd/user/devdock-core.service`).
+4. If an earlier PM2-based build of Devdock is installed, offers to move it out of PM2 first (see [Upgrading from the PM2 version](#upgrading-from-the-pm2-version)).
 5. Offers `devdock trust`, so browsers trust `https://*.localhost`.
 6. Scans for projects and opens the dashboard at **https://devdock.localhost**. If Caddy isn't running, use http://127.0.0.1:7777.
 
@@ -181,19 +181,19 @@ pnpm --filter @devdock/tray build    # → packages/tray/src-tauri/target/releas
                                │
         PortAllocator ◀────────┤
                                ▼
-        Runtime ──▶ PM2 daemon ──▶ dd:<id> dev servers
-          ▲  readiness, drift, orphans    │ log bus
+        Runtime ──▶ Supervisor ──▶ dd:<id> dev servers (detached, own process groups)
+          ▲  readiness, drift, orphans    │ stdout/stderr → log files, tailed by core
           │                               ▼
      PortDetector (lsof/ss)     LogService ─▶ WebSocket
-     MetricsSampler (pidtree+pidusage) ─▶ SQLite
+     MetricsSampler (one ps snapshot) ─▶ SQLite
      ProxyManager ─▶ Caddy admin API ─▶ https://<id>.localhost
      ActivityTracker ◀── Caddy access log ─▶ idle policies, wake on request
 
      HTTP API + WS on 127.0.0.1:7777  ◀── web UI · CLI · tray · MCP
 ```
 
-- PM2 owns every process lifecycle. Devdock is a control plane, so dev servers keep running if `devdock-core` crashes or restarts, and core re-adopts them on startup. It only touches PM2 processes named `dd:*`.
-- Stopping deletes the PM2 process, SIGKILLs any surviving process in the recorded tree (detached children included), then waits up to 6s for the port. If something whose cwd is inside the project still holds it, Devdock kills that too.
+- Devdock supervises its own processes. Dev servers and Caddy are spawned detached, each in its own session and process group, writing straight to log files, so they keep running if `devdock-core` crashes, restarts or is upgraded. Core records each process (pid plus its exact start time, so a reused pid is never mistaken for it) and re-adopts them on startup; ones that died while core was down are restarted. Crashes restart with backoff (1s, ×1.5, up to 15s); a project that crashes more than 5 times in 5 minutes (or before it ever became ready) is marked crashed. Logs rotate at 10 MB (two old files kept).
+- Stopping sends SIGTERM to the process group and to descendants that left it, SIGKILLs whatever is left after 3s (including detached children recorded in the tree), then waits up to 6s for the port. If something whose cwd is inside the project still holds it, Devdock kills that too.
 - Ports: each project's real ports are the listening sockets owned by its process tree. If the server ignores its port flag, Devdock shows a "drift" badge and points the proxy at the real port.
 - Security: core listens on 127.0.0.1 only. Every API call needs the token in `~/.config/devdock/token` (mode 600). Foreign `Host` headers are rejected (DNS rebinding), and so are cross-origin mutating requests (CSRF). Commands only come from config or `package.json`.
 
@@ -204,16 +204,50 @@ Files:
 | `~/.config/devdock/config.yaml` | your settings and overrides |
 | `~/.config/devdock/state.db` | SQLite: projects, ports, runs, metrics, activity, events |
 | `~/.config/devdock/token` | API token |
-| `~/.local/state/devdock/logs/core.log` | core's own log (pino JSON) |
-| `~/.local/state/devdock/projects/<id>/` | dev server logs |
+| `~/.local/state/devdock/logs/core.log` | core's own log (pino JSON; `devdock core logs`) |
+| `~/.local/state/devdock/projects/<id>/` | dev server logs (`out.log`, `err.log`, `combined.log`) |
+| `~/.local/state/devdock/supervisor/` | the supervised process table and Caddy's logs |
+
+## Running core
+
+`devdock-core` runs under your OS's service manager, as your user:
+
+```sh
+devdock core status     # service mode, pid, whether the API answers
+devdock core restart    # dev servers keep running and are re-adopted
+devdock core stop       # stops core only (add --all to stop every dev server and Caddy too)
+devdock core start      # installs/updates the login service if needed, then starts it
+devdock core logs -f    # core's log, readable
+devdock core uninstall  # remove the login service (dev servers keep running)
+```
+
+On macOS the LaunchAgent restarts core if it crashes and starts it at login; `devdock core stop` keeps it stopped until the next `start` or login. On Linux the systemd user unit does the same (`Restart=on-failure`, `KillMode=process` so dev servers aren't killed with core). Where neither is available, or when `DEVDOCK_STATE_DIR`/`DEVDOCK_CONFIG_DIR` point at a private instance, core runs as a background process tracked by `~/.local/state/devdock/core.pid` and doesn't start at login. `DEVDOCK_SERVICE=launchd|systemd|pidfile` forces a mode.
+
+### Upgrading from the PM2 version
+
+Pre-release builds of Devdock ran core, Caddy and dev servers in your default PM2 (`~/.pm2`). Run this once (`devdock setup` offers it too):
+
+```sh
+devdock migrate-pm2
+```
+
+It uses `pm2` from your `PATH` (or `npx --yes pm2`), notes which `dd:*` servers are running, deletes only Devdock's PM2 entries (`devdock-core`, `devdock-caddy`, `dd:*`, `ddjob:*`), removes `pm2-logrotate` only if nothing else uses PM2, runs `pm2 save`, then starts the new core service and restarts the servers that were running. Your other PM2 processes are left alone. If PM2 isn't running, it edits PM2's saved list instead (backup: `dump.pm2.devdock-backup`). If you only installed `pm2 startup` for Devdock, remove it with `pm2 unstartup`.
+
+### Troubleshooting
+
+- **`devdock doctor`** checks the service, the API, Caddy, HTTPS trust and your scan roots.
+- **Core won't start:** `devdock core logs` (and `~/.local/state/devdock/logs/core.out.log` for crash output). "another devdock-core is already answering" means an old core (often the PM2 one: run `devdock migrate-pm2`) still holds the API port.
+- **A dev server is still running after you stopped core:** that's by design. `devdock core stop --all` stops everything Devdock started.
+- **macOS:** `launchctl print gui/$(id -u)/dev.devdock.core` shows the LaunchAgent's state. **Linux:** `systemctl --user status devdock-core`.
 
 ## Development
 
 ```sh
-pnpm build:ts && pnpm test     # unit + integration tests (real PM2 in a temp PM2_HOME)
+pnpm build:ts && pnpm test     # unit + integration tests (real processes, temp state dirs)
 DEVDOCK_STOP_LOOPS=50 pnpm test  # full stop/port-free acceptance loop
 pnpm --filter @devdock/web dev # dashboard dev server (proxies /api to :7777; ?mock=1 for fake data)
 scripts/sandbox.sh up          # an isolated Devdock on :7790 with a fake projects folder (eval "$(scripts/sandbox.sh env)")
+scripts/sandbox.sh restart     # restart the sandbox core (its dev servers keep running) · down: remove it all
 ```
 
 Packages: `shared` (Zod schemas, API types, client) · `core` (daemon) · `web` (React dashboard) · `cli` · `mcp` · `tray` (Tauri). Fake dev servers for tests live in `fixtures/`. See `docs/STATUS.md` for what's done and known limitations.

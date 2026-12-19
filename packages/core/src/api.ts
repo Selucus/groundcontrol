@@ -26,7 +26,7 @@ import { preferredId, readPackageJson, uniqueId } from "./project/detect.js";
 import { ERROR_RE } from "./logs.js";
 import { httpProbeBody } from "./runtime.js";
 import { kill, isAlive, sleep } from "./proc.js";
-import { DASHBOARD_HOST } from "./proxy.js";
+import { CADDY_PROC_NAME, DASHBOARD_HOST } from "./proxy.js";
 import { wakePage } from "./wake.js";
 
 type Env = { Bindings: HttpBindings };
@@ -137,7 +137,7 @@ export function createApi(app: App): Hono<Env> {
     await next();
   });
 
-  // Until the runtime has re-adopted PM2's processes (core just restarted), a start or
+  // Until the runtime has re-adopted the supervisor's processes (core just restarted), a start or
   // stop would act on state that's about to be overwritten. Health stays available.
   api.use("/api/v1/*", async (c, next) => {
     if (app.ready || c.req.path === "/api/v1/health") return next();
@@ -493,7 +493,7 @@ export function createApi(app: App): Hono<Env> {
 
   v1.get("/ports", async (c) => {
     const list = await app.runtime.portListeners(0);
-    const caddyPid = (await app.pm2.describe("devdock-caddy").catch(() => null))?.pid ?? -1;
+    const caddyPid = (await app.supervisor.describe(CADDY_PROC_NAME).catch(() => null))?.pid ?? -1;
     const ports = await Promise.all(
       list.map(async (l) => {
         const cwd = l.pid ? await app.plat.processCwd(l.pid) : null;
@@ -541,7 +541,7 @@ export function createApi(app: App): Hono<Env> {
     if (target.pid === 0 || (await app.plat.processCwd(target.pid)) === "/") {
       return c.json({ error: `${target.command} looks like a system process; refusing to kill it` }, 409);
     }
-    const caddy = await app.pm2.describe("devdock-caddy").catch(() => null);
+    const caddy = await app.supervisor.describe(CADDY_PROC_NAME).catch(() => null);
     if (caddy?.pid === target.pid) return c.json({ error: "that is Devdock's Caddy proxy; refusing to kill it" }, 409);
     kill(target.pid, "SIGTERM");
     for (let i = 0; i < 20 && isAlive(target.pid); i++) await sleep(100);

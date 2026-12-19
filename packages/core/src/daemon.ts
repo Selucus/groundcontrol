@@ -1,15 +1,25 @@
 #!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
 import { listen } from "./api.js";
 import { App } from "./app.js";
 import { ConfigStore } from "./config/store.js";
 import { openDb } from "./db/index.js";
 import { createLogger } from "./logger.js";
 import { resolvePaths } from "./paths.js";
+import { rotateIfLarge } from "./supervisor.js";
 import { ensureToken } from "./token.js";
 
-/** devdock-core entry point; normally run by PM2 as "devdock-core". */
+/** devdock-core entry point; normally run by launchd/systemd (or `devdock core start`). */
 async function main(): Promise<void> {
   const paths = resolvePaths();
+  // Copy-truncate core's own logs (pino and the service manager append to them).
+  const rotate = () => {
+    rotateIfLarge(paths.coreLogFile);
+    rotateIfLarge(paths.coreOutFile);
+  };
+  rotate();
+  setInterval(rotate, 10 * 60_000).unref();
   const log = createLogger({ file: process.env.DEVDOCK_LOG_STDOUT ? undefined : paths.coreLogFile });
   process.on("uncaughtException", (err) => log.error({ err }, "uncaught exception"));
   process.on("unhandledRejection", (err) => log.error({ err }, "unhandled rejection"));
@@ -25,21 +35,36 @@ async function main(): Promise<void> {
 
   const server = await listen(app);
   log.info({ port: config.current.settings.apiPort }, "API listening");
-  await app.start();
-  log.info("devdock-core ready");
-
   let stopping = false;
   const shutdown = async (sig: string) => {
     if (stopping) return;
     stopping = true;
-    log.info({ sig }, "shutting down (dev servers keep running under PM2)");
+    log.info({ sig }, "shutting down (dev servers keep running; the next core re-adopts them)");
     server.close();
     await app.stop().catch(() => undefined);
     db.close();
+    removePidFile(paths.corePidFile);
     process.exit(0);
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
+  writePidFile(paths.corePidFile);
+  await app.start();
+  log.info("devdock-core ready");
+}
+
+function writePidFile(file: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${process.pid}\n`);
+}
+
+function removePidFile(file: string): void {
+  try {
+    if (fs.readFileSync(file, "utf8").trim() === String(process.pid)) fs.rmSync(file);
+  } catch {
+    /* already gone */
+  }
 }
 
 main().catch((err) => {

@@ -45,6 +45,6 @@ export type PackageManager = z.infer<typeof PackageManagerSchema>;
 export const EventSourceSchema = z.enum(["core", "ui", "cli", "mcp", "tray"]);
 export type EventSource = z.infer<typeof EventSourceSchema>;
 
-/** Prefix for every PM2 process Devdock manages (§3). */
-export const PM2_PREFIX = "dd:";
-export const pm2Name = (projectId: string): string => `${PM2_PREFIX}${projectId}`;
+/** Prefix for every supervised dev-server process Devdock manages (§3). */
+export const PROC_PREFIX = "dd:";
+export const procName = (projectId: string): string => `${PROC_PREFIX}${projectId}`;

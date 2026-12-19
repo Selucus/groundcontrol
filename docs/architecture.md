@@ -34,7 +34,7 @@ Devdock is a **control plane** for local dev servers. One long-running daemon (`
 | **Dashboard** | served by core (`/`), also via `https://devdock.localhost` | browser tab; REST + one WebSocket |
 | **Tray app** | you (optionally at login) | reads the token file, talks to core over HTTP + WebSocket |
 
-*The supervisor is being rewritten to replace PM2. The description above is the contract: dev servers run detached under Devdock's built-in supervisor and survive core restarts.*
+Supervised processes (`packages/core/src/supervisor.ts`) are spawned detached, each in its own session and process group, with stdout/stderr going straight to log files through file descriptors, so nothing ties them to core. Core persists the process table (pid, exact start time, spec) and tails the log files. On startup it re-adopts processes that are still running (pid and start time must match, so a reused pid is never adopted or signalled) and treats ones that died meanwhile as exits, subject to the restart policy (exponential backoff from 1s, ×1.5, capped at 15s). Stopping signals the whole process group plus descendants that left it: SIGTERM, then SIGKILL after 3s. Logs over 10 MB are rotated by copy-truncate, keeping two old files.
 
 ## Data flow
 
@@ -57,7 +57,9 @@ See [SECURITY.md](../SECURITY.md) for the full threat model.
 | `~/.config/devdock/token` | API token (mode 600) |
 | `~/.config/devdock/caddy/` | Caddy storage, including the local CA |
 | `~/.config/devdock/caddy.json` | last Caddy config core generated |
-| `~/.local/state/devdock/logs/core.log` | core's own log (pino JSON) |
+| `~/.local/state/devdock/logs/core.log` | core's own log (pino JSON); `core.out.log` holds its stdout/stderr |
+| `~/.local/state/devdock/supervisor/procs.json` | supervised process table (mode 600: it includes each process's environment); Caddy's logs are in `supervisor/logs/` |
+| `~/.local/state/devdock/core.pid` | pid of the running core |
 | `~/.local/state/devdock/projects/<id>/` | dev server logs |
 | `~/.local/state/devdock/access.log` | Caddy access log (input for idle detection) |
 

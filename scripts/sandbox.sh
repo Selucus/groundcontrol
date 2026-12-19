@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Run an isolated Devdock (own config, state, PM2, Caddy and API port) against a
-# fake ~/projects folder built from fixtures/. Never touches your real install.
+# Run an isolated Devdock (own config, state, process table, Caddy and API port)
+# against a fake ~/projects folder built from fixtures/. Never touches your real
+# install, and never installs a login service: DEVDOCK_STATE_DIR makes
+# `devdock core start` use pidfile mode.
 #
 #   scripts/sandbox.sh up      # build the fake projects and start core on :7790
 #   scripts/sandbox.sh env     # print exports so `devdock`/`devdock-mcp` talk to the sandbox
-#   scripts/sandbox.sh down    # stop everything and delete the sandbox
+#   scripts/sandbox.sh restart # restart the sandbox core (dev servers keep running)
+#   scripts/sandbox.sh down    # stop core, every dev server and Caddy; delete the sandbox
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-SB="${DEVDOCK_SANDBOX:-/tmp/dds}"            # short path: PM2 unix sockets are length-limited
+SB="${DEVDOCK_SANDBOX:-/tmp/dds}"
 API_PORT="${DEVDOCK_SANDBOX_PORT:-7790}"
 N=$((API_PORT - 7790))                       # offset so several sandboxes can run side by side
 HTTP_PORT=$((8190 + N)); HTTPS_PORT=$((8543 + N)); ADMIN="localhost:$((2090 + N))"
 RANGE_LO=$((4400 + N * 100)); RANGE_HI=$((RANGE_LO + 99))
-export DEVDOCK_CONFIG_DIR="$SB/cfg" DEVDOCK_STATE_DIR="$SB/state" PM2_HOME="$SB/pm2" \
+export DEVDOCK_CONFIG_DIR="$SB/cfg" DEVDOCK_STATE_DIR="$SB/state" DEVDOCK_SERVICE=pidfile \
   DEVDOCK_CADDY_ADMIN="$ADMIN" DEVDOCK_API_PORT="$API_PORT"
-PM2="$(node -e "console.log(require.resolve('pm2/package.json',{paths:['$REPO/packages/core']}).replace('package.json','bin/pm2'))")"
+DEVDOCK=(node "$REPO/packages/cli/dist/index.js")
 
 mkpkg() { # dir name script [deps-json]
   mkdir -p "$1"
@@ -25,7 +28,7 @@ mkpkg() { # dir name script [deps-json]
 up() {
   [ -d "$REPO/fixtures/e2e/vite-app/node_modules" ] || (cd "$REPO/fixtures/e2e/vite-app" && npm install --silent)
   [ -d "$REPO/fixtures/e2e/next-app/node_modules" ] || (cd "$REPO/fixtures/e2e/next-app" && npm install --silent)
-  mkdir -p "$SB/cfg" "$SB/state" "$SB/pm2"
+  mkdir -p "$SB/cfg" "$SB/state"
   P="$SB/projects"
   if [ ! -d "$P" ]; then
     mkdir -p "$P"
@@ -68,30 +71,30 @@ profiles:
     groups: [work]
     exclusive: true
 YAML
-  if [ -f "$SB/core.pid" ] && kill -0 "$(cat "$SB/core.pid")" 2>/dev/null; then echo "sandbox core already running"; else
-    DEVDOCK_LOG_STDOUT=1 nohup node "$REPO/packages/core/dist/daemon.js" > "$SB/core.out" 2>&1 &
-    echo $! > "$SB/core.pid"
-    for _ in $(seq 1 40); do curl -sf "http://127.0.0.1:$API_PORT/" -o /dev/null && break; sleep 0.5; done
-  fi
+  "${DEVDOCK[@]}" core start
   echo "Sandbox dashboard: http://127.0.0.1:$API_PORT/   (projects via http://<id>.localhost:$HTTP_PORT)"
   echo "Projects folder:   $P"
   echo "CLI/MCP:           eval \"\$($0 env)\"   then: devdock ls --all"
 }
 
+restart() {
+  "${DEVDOCK[@]}" core restart
+}
+
 down() {
-  [ -f "$SB/core.pid" ] && kill "$(cat "$SB/core.pid")" 2>/dev/null || true
-  node "$PM2" kill >/dev/null 2>&1 || true
+  [ -d "$SB/state" ] && "${DEVDOCK[@]}" core stop --all || true
   rm -rf "$SB"
   echo "sandbox removed"
 }
 
 env_() {
-  echo "export DEVDOCK_CONFIG_DIR='$SB/cfg' DEVDOCK_STATE_DIR='$SB/state' PM2_HOME='$SB/pm2' DEVDOCK_CADDY_ADMIN='$ADMIN' DEVDOCK_API_PORT='$API_PORT'"
+  echo "export DEVDOCK_CONFIG_DIR='$SB/cfg' DEVDOCK_STATE_DIR='$SB/state' DEVDOCK_SERVICE=pidfile DEVDOCK_CADDY_ADMIN='$ADMIN' DEVDOCK_API_PORT='$API_PORT'"
 }
 
 case "${1:-}" in
   up) up ;;
+  restart) restart ;;
   down) down ;;
   env) env_ ;;
-  *) echo "usage: $0 up|down|env" >&2; exit 1 ;;
+  *) echo "usage: $0 up|restart|down|env" >&2; exit 1 ;;
 esac

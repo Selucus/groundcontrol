@@ -139,3 +139,44 @@ export function kill(pid: number, signal: NodeJS.Signals = "SIGKILL"): boolean {
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Exact start times (epoch seconds) of the given pids from `ps -o lstart=`, to tell a
+ * process from a later one that reused its pid. Missing pids are absent from the map;
+ * null means `ps` itself could not be run.
+ */
+export async function startTimes(pids: number[]): Promise<Map<number, number> | null> {
+  const out = new Map<number, number>();
+  const list = pids.filter((p) => Number.isInteger(p) && p > 0);
+  if (!list.length) return out;
+  let stdout = "";
+  try {
+    ({ stdout } = await exec("ps", ["-o", "pid=,lstart=", "-p", list.join(",")], {
+      env: { ...process.env, LC_ALL: "C", LANG: "C" },
+      timeout: 10_000,
+    }));
+  } catch (err) {
+    // ps exits 1 when none of the pids exist.
+    const e = err as { code?: unknown; stdout?: string };
+    if (e.code !== 1) return null;
+    stdout = e.stdout ?? "";
+  }
+  for (const line of stdout.split("\n")) {
+    const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(line);
+    if (!m) continue;
+    const t = Date.parse(m[2]!);
+    if (Number.isFinite(t)) out.set(Number(m[1]), Math.round(t / 1000));
+  }
+  return out;
+}
+
+/** True while any process in process group `pgid` exists. */
+export function groupAlive(pgid: number): boolean {
+  if (!pgid || pgid <= 1) return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}

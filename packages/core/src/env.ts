@@ -19,8 +19,8 @@ const EXTRA_DIRS = [
 ];
 
 /**
- * PATH as the user's interactive login shell sees it. Core may run under PM2
- * started at boot with a minimal PATH, so dev servers would not find pnpm,
+ * PATH as the user's interactive login shell sees it. Core may run under launchd
+ * or systemd, started at login with a minimal PATH, so dev servers would not find pnpm,
  * fnm or the right node without this.
  */
 export async function userShellPath(shell: string): Promise<string> {
@@ -74,8 +74,9 @@ export async function defaultNodeVersion(pathVar: string): Promise<string | null
 }
 
 /**
- * The environment handed to dev servers: our env minus the variables PM2
- * injects into its children (pm_id, name, status…), which are lowercase.
+ * The environment handed to dev servers: our env minus lowercase variables (process
+ * managers such as PM2 inject pm_id, name, status…) and what the service manager
+ * sets for core itself (launchd's XPC_*, systemd's INVOCATION_ID / JOURNAL_STREAM).
  */
 export function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const keep = new Set(["http_proxy", "https_proxy", "no_proxy", "all_proxy"]);
@@ -83,7 +84,8 @@ export function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   for (const [k, v] of Object.entries(env)) {
     if (v === undefined) continue;
     if (k === k.toLowerCase() && /[a-z]/.test(k) && !keep.has(k)) continue;
-    if (/^(PM2_|pm_|NODE_APP_INSTANCE|DEVDOCK_)/.test(k) && k !== "PM2_HOME") continue;
+    if (/^(PM2_|pm_|NODE_APP_INSTANCE|DEVDOCK_|XPC_)/.test(k) && k !== "PM2_HOME") continue;
+    if (k === "INVOCATION_ID" || k === "JOURNAL_STREAM" || k === "MANAGERPID" || k === "LISTEN_PID" || k === "LISTEN_FDS") continue;
     out[k] = v;
   }
   return out;

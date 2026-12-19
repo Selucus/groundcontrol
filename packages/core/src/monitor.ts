@@ -21,7 +21,7 @@ export interface MetricsEvents {
 
 /**
  * Samples CPU and RSS over each running project's whole process tree (§9).
- * PM2's numbers only cover the top process (often just the npm shell).
+ * The top process alone is often just the npm shell.
  */
 export class MetricsSampler extends EventEmitter<MetricsEvents> {
   #ring = new Map<string, Sample[]>();

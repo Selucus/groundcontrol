@@ -123,7 +123,8 @@ export interface HealthInfo {
   version: string;
   pid: number;
   uptimeSec: number;
-  pm2: { ok: boolean; error?: string };
+  /** Devdock's process supervisor (runs dev servers and Caddy). */
+  supervisor: { ok: boolean; error?: string };
   caddy: { ok: boolean; error?: string; httpPort: number | null; httpsPort: number | null };
   https: { enabled: boolean; trusted: boolean | null };
   config: { ok: boolean; errors: { message: string; line?: number }[]; /** Absolute path to config.yaml. */ path?: string };
