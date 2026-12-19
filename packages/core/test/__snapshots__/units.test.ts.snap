@@ -1,0 +1,338 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Caddy config > matches the snapshot 1`] = `
+{
+  "admin": {
+    "enforce_origin": true,
+    "listen": "localhost:2019",
+    "origins": [
+      "localhost:2019",
+      "127.0.0.1:2019",
+    ],
+  },
+  "apps": {
+    "http": {
+      "http_port": 80,
+      "https_port": 443,
+      "servers": {
+        "devdock": {
+          "automatic_https": {
+            "disable_redirects": true,
+            "skip_certificates": [
+              "*.localhost",
+            ],
+          },
+          "listen": [
+            ":443",
+          ],
+          "logs": {
+            "default_logger_name": "devdock",
+            "skip_hosts": [
+              "devdock.localhost",
+            ],
+          },
+          "routes": [
+            {
+              "handle": [
+                {
+                  "abort": true,
+                  "handler": "static_response",
+                },
+              ],
+              "match": [
+                {
+                  "not": [
+                    {
+                      "remote_ip": {
+                        "ranges": [
+                          "127.0.0.0/8",
+                          "::1/128",
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "handler": "reverse_proxy",
+                  "stream_close_delay": "30m",
+                  "upstreams": [
+                    {
+                      "dial": "127.0.0.1:7777",
+                    },
+                  ],
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "devdock.localhost",
+                  ],
+                  "remote_ip": {
+                    "ranges": [
+                      "127.0.0.0/8",
+                      "::1/128",
+                    ],
+                  },
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "flush_interval": -1,
+                  "handler": "reverse_proxy",
+                  "stream_close_delay": "30m",
+                  "upstreams": [
+                    {
+                      "dial": "127.0.0.1:4101",
+                    },
+                  ],
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "blog.localhost",
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "flush_interval": -1,
+                  "handler": "reverse_proxy",
+                  "headers": {
+                    "request": {
+                      "set": {
+                        "Host": [
+                          "[::1]:4102",
+                        ],
+                      },
+                    },
+                  },
+                  "stream_close_delay": "30m",
+                  "upstreams": [
+                    {
+                      "dial": "[::1]:4102",
+                    },
+                  ],
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "api.localhost",
+                    "backend.localhost",
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "handler": "rewrite",
+                  "uri": "/wake/docs{http.request.uri}",
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "headers": {
+                    "request": {
+                      "set": {
+                        "Host": [
+                          "devdock.localhost",
+                        ],
+                        "X-Devdock-Wake": [
+                          "docs",
+                        ],
+                      },
+                    },
+                  },
+                  "upstreams": [
+                    {
+                      "dial": "127.0.0.1:7777",
+                    },
+                  ],
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "docs.localhost",
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "body": "<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>old is stopped</title>
+<style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}
+main{text-align:center}a{color:#7aa2ff}code{background:#1c1d21;padding:2px 6px;border-radius:4px}</style>
+<main><h1 style="font-weight:600;font-size:20px">old is stopped</h1>
+<p>Start it from the <a href="https://devdock.localhost/">Devdock dashboard</a> or run <code>devdock start old</code>.</p></main>",
+                  "handler": "static_response",
+                  "headers": {
+                    "Cache-Control": [
+                      "no-store",
+                    ],
+                    "Content-Type": [
+                      "text/html; charset=utf-8",
+                    ],
+                  },
+                  "status_code": 503,
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "old.localhost",
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "body": "<!doctype html><meta charset="utf-8"><title>No such project</title>
+<style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0d0e10;color:#e6e6e6}a{color:#7aa2ff}</style>
+<main style="text-align:center"><h1 style="font-weight:600;font-size:20px">No Devdock project at {http.request.host}</h1>
+<p><a href="https://devdock.localhost/">Open the dashboard</a></p></main>",
+                  "handler": "static_response",
+                  "headers": {
+                    "Content-Type": [
+                      "text/html; charset=utf-8",
+                    ],
+                  },
+                  "status_code": 404,
+                },
+              ],
+              "match": [
+                {
+                  "host": [
+                    "*.localhost",
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+          ],
+        },
+        "devdock-redirect": {
+          "automatic_https": {
+            "disable": true,
+          },
+          "listen": [
+            ":80",
+          ],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "abort": true,
+                  "handler": "static_response",
+                },
+              ],
+              "match": [
+                {
+                  "not": [
+                    {
+                      "remote_ip": {
+                        "ranges": [
+                          "127.0.0.0/8",
+                          "::1/128",
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+              "terminal": true,
+            },
+            {
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "headers": {
+                    "Location": [
+                      "https://{http.request.host}{http.request.uri}",
+                    ],
+                  },
+                  "status_code": 308,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    "pki": {
+      "certificate_authorities": {
+        "local": {
+          "install_trust": false,
+        },
+      },
+    },
+    "tls": {
+      "automation": {
+        "policies": [
+          {
+            "issuers": [
+              {
+                "module": "internal",
+              },
+            ],
+            "on_demand": false,
+            "subjects": [
+              "devdock.localhost",
+              "blog.localhost",
+              "api.localhost",
+              "backend.localhost",
+              "docs.localhost",
+              "old.localhost",
+            ],
+          },
+        ],
+      },
+    },
+  },
+  "logging": {
+    "logs": {
+      "access": {
+        "encoder": {
+          "format": "json",
+        },
+        "include": [
+          "http.log.access.devdock",
+        ],
+        "writer": {
+          "filename": "/state/access.log",
+          "output": "file",
+          "roll_keep": 2,
+          "roll_size_mb": 10,
+        },
+      },
+      "default": {
+        "exclude": [
+          "http.log.access.devdock",
+        ],
+        "level": "WARN",
+      },
+    },
+  },
+  "storage": {
+    "module": "file_system",
+    "root": "/cfg/caddy",
+  },
+}
+`;
