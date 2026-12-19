@@ -1,0 +1,172 @@
+name: Release
+
+# Push a tag like v0.1.0 to build, test and draft a GitHub Release.
+# Nothing is published automatically: review the draft, then press "Publish".
+#
+# Secrets (none are needed for the draft release as configured):
+#   NPM_TOKEN                     npm automation token, only for the commented-out `npm-publish` job.
+#   Apple signing/notarization, only when the tray app is signed (see the `tray` job):
+#     APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
+#     APPLE_CERTIFICATE_PASSWORD  password for that .p12
+#     APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Your Name (TEAMID)"
+#     APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   notarization (app-specific password)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  # TODO(release): the single publishable npm package (CLI + core + MCP bundled together).
+  # Until it exists, this packs the CLI workspace package so the pipeline can be exercised.
+  NPM_PACKAGE_DIR: packages/cli
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s build
+
+      - name: Check the tag matches the package versions
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          pkg=$(node -p "require('./$NPM_PACKAGE_DIR/package.json').version")
+          tray=$(node -p "require('./packages/tray/src-tauri/tauri.conf.json').version")
+          # TODO(release): make these hard failures once the publishable package exists.
+          [ "$pkg" = "$version" ] || echo "::warning::$NPM_PACKAGE_DIR/package.json is $pkg, tag is $version"
+          [ "$tray" = "$version" ] || echo "::warning::tauri.conf.json is $tray, tag is $version"
+
+      # pnpm pack (rather than npm pack) rewrites "workspace:*" dependencies to real versions.
+      # TODO(release): once the package bundles its workspace deps, `npm pack` works the same.
+      - name: Pack
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cd "$NPM_PACKAGE_DIR" && pnpm pack --pack-destination "$GITHUB_WORKSPACE/out"
+          ls -l "$GITHUB_WORKSPACE/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: out/*.tgz
+          if-no-files-found: error
+
+  release:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: out
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          # Everything under "## [<version>]" up to the next "## [" heading.
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::No CHANGELOG.md section for $VERSION"
+            echo "See [CHANGELOG.md](CHANGELOG.md)." > notes.md
+          fi
+          cat notes.md
+
+      - id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body_path: notes.md
+          prerelease: ${{ startsWith(needs.pack.outputs.version, '0.') }}
+          files: out/*.tgz
+          fail_on_unmatched_files: true
+
+  tray:
+    needs: release
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/tray/src-tauri -> target
+      - run: pnpm install --frozen-lockfile
+
+      # Unsigned universal build. Users must right-click → Open the first time (Gatekeeper).
+      # To sign and notarize, add the APPLE_* secrets listed at the top and uncomment them below.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: packages/tray
+          tauriScript: pnpm tauri
+          args: --target universal-apple-darwin --bundles app,dmg
+          releaseId: ${{ needs.release.outputs.id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          uploadUpdaterJson: false
+
+  # TODO(release): enable once the publishable package exists and NPM_TOKEN is set.
+  # Publishing is deliberately separate from the draft so a bad build never reaches npm.
+  #
+  # npm-publish:
+  #   needs: [pack, tray]
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     contents: read
+  #     id-token: write   # npm provenance
+  #   steps:
+  #     - uses: actions/download-artifact@v4
+  #       with:
+  #         name: npm-package
+  #         path: out
+  #     - uses: actions/setup-node@v4
+  #       with:
+  #         node-version: 24
+  #         registry-url: https://registry.npmjs.org
+  #     - run: npm publish out/*.tgz --access public --provenance
+  #       env:
+  #         NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

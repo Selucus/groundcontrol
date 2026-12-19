@@ -1,0 +1,75 @@
+# Architecture
+
+Devdock is a **control plane** for local dev servers. One long-running daemon (`devdock-core`) owns the state and the decisions. Dev servers and Caddy run as separate, supervised processes, and every user interface is a thin client of core's HTTP API.
+
+```
+                 ┌──────────── clients (token from ~/.config/devdock/token) ────────────┐
+                 │  web dashboard     devdock CLI     devdock-mcp      tray app (Tauri) │
+                 └───────┬──────────────────┬──────────────┬──────────────────┬─────────┘
+                         │      HTTP + WebSocket on 127.0.0.1:7777 (bearer token)
+                         ▼
+┌──────────────────────────── devdock-core (LaunchAgent / systemd user unit) ─────────────┐
+│  API (Hono)  ─ Host/Origin/token checks, MCP restrictions, wake route, dashboard files  │
+│  Scanner ──▶ Registry (config.yaml + SQLite) ◀── Config watcher                         │
+│  Runtime: start/stop/restart, readiness, crash handling, dependsOn, idle policies       │
+│  Supervisor bridge ─── spawns / adopts detached dev servers, tracks process trees       │
+│  PortDetector (lsof/ss) · Metrics (one ps snapshot per tick) · LogService (tail → WS)    │
+│  ProxyManager ─── pushes JSON config to Caddy's admin API                                │
+│  ActivityTracker ◀── Caddy access log (idle time, wake on request)                       │
+└──────────┬──────────────────────────────────────────┬───────────────────────────────────┘
+           │ spawns / adopts                           │ admin API (localhost:2019)
+           ▼                                           ▼
+   dev servers                                 Caddy ── https://<id>.localhost ──▶ dev server port
+   stdout/stderr → log files                         └─ stopped project ──▶ core /wake/<id>
+```
+
+## Processes
+
+| Process | Started by | Lifetime |
+|---|---|---|
+| **devdock-core** (`packages/core/src/daemon.ts`) | `devdock setup` installs it as a **LaunchAgent** (macOS) or a **systemd user unit** (Linux) | always on; restarts on crash and at login |
+| **Dev servers** | core, through Devdock's built-in supervisor | **detached** from core: they survive core restarts and crashes. When core starts, it re-adopts the processes that are already running and reconciles them with the registry |
+| **Caddy** | core, through the same supervisor | boots with only its admin API, then core pushes the full config. Caddy is a separately installed binary (`brew install caddy`, or the official packages) and is not bundled |
+| **CLI** (`devdock`), **MCP server** (`devdock-mcp`) | you / your AI agent | short-lived (MCP: per agent session); HTTP clients only |
+| **Dashboard** | served by core (`/`), also via `https://devdock.localhost` | browser tab; REST + one WebSocket |
+| **Tray app** | you (optionally at login) | reads the token file, talks to core over HTTP + WebSocket |
+
+*The supervisor is being rewritten to replace PM2. The description above is the contract: dev servers run detached under Devdock's built-in supervisor and survive core restarts.*
+
+## Data flow
+
+1. **Discovery.** The scanner walks `settings.scanRoots`, using fast-glob for the initial scan and chokidar to watch for changes. Detectors (`packages/core/src/project/detect.ts` for Node, `nonnode.ts` for Python and Rojo) decide whether a folder is runnable and how. New projects go into the registry with status `discovered`, which is the dashboard's inbox.
+2. **Configuration.** `config.yaml` holds what you decided (overrides, profiles, groups, folders). SQLite holds what Devdock observed (projects, ports, runs, metrics, activity, events). The registry merges the two into a "resolved" project. Edits made from the API rewrite `config.yaml` and keep its comments.
+3. **Start.** The runtime allocates a stable port, builds the command (script + `--port` flags + Node version wrapper + env, including `DEVDOCK_URL` and dependency URLs), starts any `dependsOn` projects first, and launches the process. Readiness counts when the expected port listens and answers HTTP (or a log pattern appears). Logs go to per-project files and stream to subscribers over the WebSocket.
+4. **Monitoring.** On every tick, core takes one `ps` snapshot (process trees, RSS, CPU) and one `lsof`/`ss` pass (listening ports), detects drift and conflicts, and records metrics. Process-exit events drive crash handling and restart backoff.
+5. **Routing.** After any change, the ProxyManager regenerates the whole Caddy config: one route per running project's hostname(s) to its real port, a wake route for stopped projects, the dashboard route, and the loopback-only guard. It then loads that config through the admin API.
+6. **Idle and wake.** Core tails Caddy's access log to record activity per project. Idle policies notify about or stop projects that have been inactive for a while. A request to a stopped project hits core's `/wake/<id>`, which starts the project (subject to `Sec-Fetch-*` rules) and serves a "Starting…" page that reloads once the server is ready.
+7. **Clients.** Every client sends `Authorization: Bearer <token>`. The MCP server adds `X-Devdock-Source: mcp`, which the API uses to refuse configuration changes and protected stops. Every action is written to the event log with its source.
+
+See [SECURITY.md](../SECURITY.md) for the full threat model.
+
+## State locations
+
+| Path | What |
+|---|---|
+| `~/.config/devdock/config.yaml` | your settings and per-project overrides (watched, hot-reloaded) |
+| `~/.config/devdock/state.db` | SQLite (better-sqlite3): projects, ports, runs, metrics, activity, events, kv |
+| `~/.config/devdock/token` | API token (mode 600) |
+| `~/.config/devdock/caddy/` | Caddy storage, including the local CA |
+| `~/.config/devdock/caddy.json` | last Caddy config core generated |
+| `~/.local/state/devdock/logs/core.log` | core's own log (pino JSON) |
+| `~/.local/state/devdock/projects/<id>/` | dev server logs |
+| `~/.local/state/devdock/access.log` | Caddy access log (input for idle detection) |
+
+These locations honour `XDG_CONFIG_HOME` / `XDG_STATE_HOME`. `DEVDOCK_CONFIG_DIR` and `DEVDOCK_STATE_DIR` override them, which is how tests and `scripts/sandbox.sh` run fully isolated instances. `DEVDOCK_API_PORT` and `DEVDOCK_CADDY_ADMIN` move the ports, so several instances can run side by side.
+
+## Packages
+
+| Package | Role | Depends on |
+|---|---|---|
+| `@devdock/shared` | Zod schemas, API types, `DevdockClient` | zod |
+| `@devdock/core` | daemon + `light` entry (paths/token/client helpers for CLI and MCP without loading the daemon) | shared |
+| `@devdock/cli` | `devdock` command | core (light), shared |
+| `@devdock/mcp` | `devdock-mcp` stdio MCP server | core (light), shared, MCP SDK |
+| `@devdock/web` | React dashboard, built to static files that core serves | shared |
+| `@devdock/tray` | Tauri v2 menu-bar app (Rust) | talks to core over HTTP only |

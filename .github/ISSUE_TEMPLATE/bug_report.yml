@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in Devdock doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For **security issues**, use private vulnerability reporting instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. devdock start blog --wait
+        2. open https://blog.localhost
+        3. …
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`devdock doctor` output"
+      description: Run `devdock doctor` and paste the output. Check it for anything you consider private first.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Discovery / scanning
+        - Starting / stopping dev servers
+        - Ports / URLs / HTTPS (Caddy)
+        - Wake on request / idle
+        - Dashboard
+        - CLI
+        - MCP server
+        - Tray app
+        - Setup / install
+        - Other
+  - type: input
+    id: framework
+    attributes:
+      label: Project framework
+      description: What the affected project uses, and how it starts (`devdock info <id>` shows the detected command).
+      placeholder: e.g. Vite 8 + pnpm, Next.js 16, FastAPI via uv, Rojo
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: e.g. macOS 26.1 (Apple silicon), Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version (`node -v`)
+      placeholder: e.g. v24.10.0
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Devdock version (`devdock --version`) or commit
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: "`devdock logs <id> --errors`, `devdock events`, or `devdock core logs`."
+      render: text

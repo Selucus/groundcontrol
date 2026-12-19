@@ -1,0 +1,9 @@
+blank_issues_enabled: false
+contact_links:
+  # TODO: replace OWNER/REPO once the repository is public.
+  - name: Report a security vulnerability
+    url: https://github.com/OWNER/REPO/security/advisories/new
+    about: Please report security issues privately, not as public issues.
+  - name: Questions and ideas
+    url: https://github.com/OWNER/REPO/discussions
+    about: Ask questions and share ideas in Discussions.

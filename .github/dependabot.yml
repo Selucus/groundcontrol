@@ -1,0 +1,29 @@
+version: 2
+updates:
+  # One weekly PR for all npm workspace packages (pnpm-lock.yaml at the root).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /packages/tray/src-tauri
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        update-types: [minor, patch]
