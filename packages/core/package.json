@@ -1,0 +1,43 @@
+{
+  "name": "@groundcontrol/core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./light": {
+      "types": "./dist/light.d.ts",
+      "default": "./dist/light.js"
+    },
+    "./daemon": "./dist/daemon.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@groundcontrol/shared": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "better-sqlite3": "^13.2.0",
+    "chokidar": "^6.0.1",
+    "fast-glob": "^3.3.3",
+    "hono": "^5.0.3",
+    "pino": "^10.4.0",
+    "ws": "^8.23.3",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/ws": "^8.18.2"
+  },
+  "bin": {
+    "groundcontrol-core": "./dist/daemon.js"
+  }
+}

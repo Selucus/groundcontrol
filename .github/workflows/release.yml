@@ -1,0 +1,215 @@
+name: Release
+
+# Push a tag like v0.1.0 to build, test and draft a GitHub Release with the npm tarball
+# (and the tray app). Review the draft, then press "Publish". See docs/releasing.md.
+#
+# npm: the `npm-publish` job runs only when the repository variable PUBLISH_NPM is "true"
+# (Settings → Secrets and variables → Actions → Variables), and then needs:
+#   NPM_TOKEN                     npm automation (or granular publish) token for `groundcontrol`
+# Provenance (--provenance) requires the GitHub repository to be public.
+#
+# Apple signing/notarization, only when the tray app is signed (see the `tray` job):
+#   APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
+#   APPLE_CERTIFICATE_PASSWORD  password for that .p12
+#   APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Your Name (TEAMID)"
+#   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   notarization (app-specific password)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  # The one publishable npm package: CLI + core + MCP + dashboard, bundled by
+  # packages/groundcontrol/build.mjs (part of `pnpm build`).
+  NPM_PACKAGE_DIR: packages/groundcontrol
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s build
+
+      - name: Check the tag matches every version in the repo
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          node scripts/set-version.mjs --check "$version"
+          grep -q "^## \[$version\]" CHANGELOG.md || echo "::warning::CHANGELOG.md has no '## [$version]' section"
+
+      # The package has no workspace dependencies (they're bundled), so plain `npm pack` works.
+      - name: Pack
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cd "$NPM_PACKAGE_DIR" && npm pack --pack-destination "$GITHUB_WORKSPACE/out"
+          ls -l "$GITHUB_WORKSPACE/out"
+
+      - name: Smoke-test the tarball (install into a throwaway prefix, run the bins)
+        run: packaging/smoke.sh out/groundcontrol-${{ steps.version.outputs.version }}.tgz
+
+      - name: sha256 (for the Homebrew formula)
+        run: |
+          cd out
+          shasum -a 256 groundcontrol-*.tgz | tee groundcontrol-${{ steps.version.outputs.version }}.tgz.sha256
+          sum=$(cut -d' ' -f1 groundcontrol-*.tgz.sha256)
+          {
+            echo "### npm tarball"
+            echo
+            echo "\`groundcontrol-${{ steps.version.outputs.version }}.tgz\` sha256:"
+            echo
+            echo "\`\`\`"
+            echo "$sum"
+            echo "\`\`\`"
+            echo
+            echo "Put it in packaging/homebrew/groundcontrol.rb and the tap (Selucus/homebrew-tap) once npm has the same file:"
+            echo "\`curl -sL https://registry.npmjs.org/groundcontrol/-/groundcontrol-${{ steps.version.outputs.version }}.tgz | shasum -a 256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: |
+            out/*.tgz
+            out/*.sha256
+          if-no-files-found: error
+
+  release:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: out
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          # Everything under "## [<version>]" up to the next "## [" heading.
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::No CHANGELOG.md section for $VERSION"
+            echo "See [CHANGELOG.md](CHANGELOG.md)." > notes.md
+          fi
+          cat notes.md
+
+      - id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          body_path: notes.md
+          prerelease: ${{ startsWith(needs.pack.outputs.version, '0.') }}
+          files: |
+            out/*.tgz
+            out/*.sha256
+          fail_on_unmatched_files: true
+
+  tray:
+    needs: release
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/tray/src-tauri -> target
+      - run: pnpm install --frozen-lockfile
+
+      # Unsigned universal build. Users must right-click → Open the first time (Gatekeeper).
+      # To sign and notarize, add the APPLE_* secrets listed at the top and uncomment them below.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: packages/tray
+          tauriScript: pnpm tauri
+          args: --target universal-apple-darwin --bundles app,dmg
+          releaseId: ${{ needs.release.outputs.id }}
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          uploadUpdaterJson: false
+
+  # Publishing is separate from the draft so a bad build never reaches npm, and it is off
+  # until the repository variable PUBLISH_NPM is set to "true". It publishes the exact
+  # tarball attached to the draft release (same sha256 as printed by `pack`).
+  npm-publish:
+    needs: [pack, tray]
+    if: vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: out
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          # Pre-releases (0.2.0-beta.1) go to the "next" dist-tag, never "latest".
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish "out/groundcontrol-$VERSION.tgz" --access public --provenance --tag "$tag"
+      - name: Registry tarball matches the built one
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          built=$(cut -d' ' -f1 "out/groundcontrol-$VERSION.tgz.sha256")
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -fsSL "https://registry.npmjs.org/groundcontrol/-/groundcontrol-$VERSION.tgz" | shasum -a 256 | cut -d' ' -f1) && break
+            sleep 10
+          done
+          echo "built $built, registry $got"
+          [ "$built" = "$got" ] || { echo "::error::registry tarball differs from the built one"; exit 1; }
+          echo "Homebrew sha256 for $VERSION: \`$got\`" >> "$GITHUB_STEP_SUMMARY"

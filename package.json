@@ -1,0 +1,38 @@
+{
+  "name": "groundcontrol-monorepo",
+  "version": "0.1.0",
+  "description": "Monorepo for the groundcontrol npm package (packages/groundcontrol). Not published.",
+  "private": true,
+  "license": "MIT",
+  "author": "Ben Chapman",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Selucus/groundcontrol.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@11.3.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm build:ts && pnpm --filter @groundcontrol/web build && pnpm bundle",
+    "typecheck": "tsc -b packages/shared packages/core packages/cli packages/mcp",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:ts": "tsc -b packages/shared packages/core packages/cli packages/mcp && chmod +x packages/cli/dist/index.js packages/mcp/dist/index.js packages/core/dist/daemon.js",
+    "bundle": "node packages/groundcontrol/build.mjs",
+    "release:pack": "pnpm build && mkdir -p out && cd packages/groundcontrol && npm pack --pack-destination ../../out",
+    "release:version": "node scripts/set-version.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "rolldown": "1.5.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "bin": {
+    "groundcontrol": "./packages/cli/dist/index.js",
+    "gctl": "./packages/cli/dist/index.js",
+    "groundcontrol-mcp": "./packages/mcp/dist/index.js"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "host-checker",
+  "private": true,
+  "scripts": { "dev": "node server.js" }
+}

@@ -1,0 +1,5 @@
+# Copied from the repo root by build.mjs so they ship in the npm package.
+README.md
+LICENSE
+CHANGELOG.md
+*.tgz

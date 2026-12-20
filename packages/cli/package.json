@@ -1,0 +1,23 @@
+{
+  "name": "@groundcontrol/cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "groundcontrol": "./dist/index.js",
+    "gctl": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@groundcontrol/core": "workspace:*",
+    "@groundcontrol/shared": "workspace:*",
+    "commander": "^15.1.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

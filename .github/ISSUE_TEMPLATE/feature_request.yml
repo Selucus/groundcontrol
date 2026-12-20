@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an idea or a framework Ground Control should detect
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem or workflow, not just the solution. "When I … I have to …"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Ground Control to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+  - type: input
+    id: framework
+    attributes:
+      label: Framework / tool involved (if any)
+      placeholder: e.g. Remix, Rails, Phoenix, Bun
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd be willing to open a PR for this (see CONTRIBUTING.md)

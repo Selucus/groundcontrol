@@ -1,0 +1,6 @@
+{
+  "name": "next-app",
+  "private": true,
+  "scripts": { "dev": "next dev" },
+  "dependencies": { "next": "16.5.3", "react": "19.3.1", "react-dom": "19.3.1" }
+}
