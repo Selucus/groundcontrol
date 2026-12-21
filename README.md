@@ -13,6 +13,7 @@
   <a href="https://github.com/Selucus/groundcontrol/actions/workflows/ci.yml"><img src="https://github.com/Selucus/groundcontrol/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-lightgrey" alt="macOS and Linux">
+  <a href="https://glama.ai/mcp/servers/Selucus/groundcontrol"><img src="https://glama.ai/mcp/servers/Selucus/groundcontrol/badges/score.svg" alt="Ground Control MCP server on Glama"></a>
 </p>
 
 <p align="center">
