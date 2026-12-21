@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 /**
  * Where Ground Control's entry points live. Two layouts:
- * - the published npm package (`groundcontrol`): one bundle whose entry points are siblings
+ * - the published npm package (`@selucus/groundcontrol`): one bundle whose entry points are siblings
  *   in its dist/ (cli.js, daemon.js, mcp.js), with `packaged: true`;
  * - the source checkout: each workspace package's own dist/.
  * `root` is the package folder or the checkout.

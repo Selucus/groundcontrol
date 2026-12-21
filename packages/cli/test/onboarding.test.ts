@@ -214,7 +214,7 @@ describe("uninstall planning", () => {
     const brew = planUninstall({ ...base, purge: false, scanRoots: [], packaged: true, privateInstance: false });
     expect(brew).toEqual({ links: [], packageManagerHint: "brew uninstall groundcontrol", dirs: [], keptDirs: [], purge: false });
     expect(planUninstall({ ...base, root: "/usr/lib/node_modules/groundcontrol", purge: false, scanRoots: [], packaged: true, privateInstance: false }).packageManagerHint).toBe(
-      "npm uninstall -g groundcontrol",
+      "npm uninstall -g @selucus/groundcontrol",
     );
 
     const purge = planUninstall({ ...base, purge: true, scanRoots: ["~/code"], packaged: true, privateInstance: false });

@@ -70,7 +70,7 @@ export function planUninstall(opts: {
   const home = opts.home ?? os.homedir();
   // npm/Homebrew made the links and will remove them; a private instance shares the global ones.
   const links = opts.packaged || opts.privateInstance ? [] : ourLinks(opts.linkDirs, opts.root);
-  const packageManagerHint = opts.packaged && !opts.privateInstance ? (/\/Cellar\//.test(opts.root) ? "brew uninstall groundcontrol" : "npm uninstall -g groundcontrol") : null;
+  const packageManagerHint = opts.packaged && !opts.privateInstance ? (/\/Cellar\//.test(opts.root) ? "brew uninstall groundcontrol" : "npm uninstall -g @selucus/groundcontrol") : null;
   const dirs: string[] = [];
   const keptDirs: string[] = [];
   if (opts.purge) {

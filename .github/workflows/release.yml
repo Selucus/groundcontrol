@@ -61,24 +61,24 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/out"
 
       - name: Smoke-test the tarball (install into a throwaway prefix, run the bins)
-        run: packaging/smoke.sh out/groundcontrol-${{ steps.version.outputs.version }}.tgz
+        run: packaging/smoke.sh out/selucus-groundcontrol-${{ steps.version.outputs.version }}.tgz
 
       - name: sha256 (for the Homebrew formula)
         run: |
           cd out
-          shasum -a 256 groundcontrol-*.tgz | tee groundcontrol-${{ steps.version.outputs.version }}.tgz.sha256
-          sum=$(cut -d' ' -f1 groundcontrol-*.tgz.sha256)
+          shasum -a 256 selucus-groundcontrol-*.tgz | tee selucus-groundcontrol-${{ steps.version.outputs.version }}.tgz.sha256
+          sum=$(cut -d' ' -f1 selucus-groundcontrol-*.tgz.sha256)
           {
             echo "### npm tarball"
             echo
-            echo "\`groundcontrol-${{ steps.version.outputs.version }}.tgz\` sha256:"
+            echo "\`selucus-groundcontrol-${{ steps.version.outputs.version }}.tgz\` sha256:"
             echo
             echo "\`\`\`"
             echo "$sum"
             echo "\`\`\`"
             echo
             echo "Put it in packaging/homebrew/groundcontrol.rb and the tap (Selucus/homebrew-tap) once npm has the same file:"
-            echo "\`curl -sL https://registry.npmjs.org/groundcontrol/-/groundcontrol-${{ steps.version.outputs.version }}.tgz | shasum -a 256\`"
+            echo "\`curl -sL https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-${{ steps.version.outputs.version }}.tgz | shasum -a 256\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -200,14 +200,14 @@ jobs:
         run: |
           # Pre-releases (0.2.0-beta.1) go to the "next" dist-tag, never "latest".
           case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish "out/groundcontrol-$VERSION.tgz" --access public --provenance --tag "$tag"
+          npm publish "out/selucus-groundcontrol-$VERSION.tgz" --access public --provenance --tag "$tag"
       - name: Registry tarball matches the built one
         env:
           VERSION: ${{ needs.pack.outputs.version }}
         run: |
-          built=$(cut -d' ' -f1 "out/groundcontrol-$VERSION.tgz.sha256")
+          built=$(cut -d' ' -f1 "out/selucus-groundcontrol-$VERSION.tgz.sha256")
           for i in 1 2 3 4 5 6; do
-            got=$(curl -fsSL "https://registry.npmjs.org/groundcontrol/-/groundcontrol-$VERSION.tgz" | shasum -a 256 | cut -d' ' -f1) && break
+            got=$(curl -fsSL "https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-$VERSION.tgz" | shasum -a 256 | cut -d' ' -f1) && break
             sleep 10
           done
           echo "built $built, registry $got"

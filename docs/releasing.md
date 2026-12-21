@@ -2,7 +2,7 @@
 
 For maintainers. Ground Control ships as:
 
-- **npm:** one package, [`groundcontrol`](https://www.npmjs.com/package/groundcontrol), with the `groundcontrol`, `gctl` and `groundcontrol-mcp` commands. It holds the core daemon, CLI, MCP server and the built dashboard.
+- **npm:** one package, [`@selucus/groundcontrol`](https://www.npmjs.com/package/@selucus/groundcontrol), with the `groundcontrol`, `gctl` and `groundcontrol-mcp` commands. It holds the core daemon, CLI, MCP server and the built dashboard.
 - **Homebrew:** `brew install selucus/tap/groundcontrol`, a formula in the [Selucus/homebrew-tap](https://github.com/Selucus/homebrew-tap) repo that installs the npm tarball. The source of truth is [`packaging/homebrew/groundcontrol.rb`](../packaging/homebrew/groundcontrol.rb).
 - **GitHub Release:** the npm tarball, its sha256 and the tray app's `.dmg`.
 
@@ -33,16 +33,16 @@ Notes:
 Try it locally:
 
 ```sh
-pnpm release:pack                          # build everything → out/groundcontrol-X.Y.Z.tgz
-packaging/smoke.sh out/groundcontrol-*.tgz # install into a temp prefix, run gctl --version and the MCP server
-tar -tzf out/groundcontrol-*.tgz           # what ships
+pnpm release:pack                          # build everything → out/selucus-groundcontrol-X.Y.Z.tgz
+packaging/smoke.sh out/selucus-groundcontrol-*.tgz # install into a temp prefix, run gctl --version and the MCP server
+tar -tzf out/selucus-groundcontrol-*.tgz           # what ships
 ```
 
 For a full end-to-end check without touching your own install, install the tarball into a temp prefix with an isolated config. Use the same environment variables as `scripts/sandbox.sh` (`GROUNDCONTROL_CONFIG_DIR`, `GROUNDCONTROL_STATE_DIR`, `GROUNDCONTROL_SERVICE=pidfile`, `GROUNDCONTROL_API_PORT`, `GROUNDCONTROL_CADDY_ADMIN`). Use a `config.yaml` with other ports and `https: false`. Keep `/opt/homebrew/bin` off `PATH` so your own `gctl` isn't picked up. Then run `gctl setup --yes`, `gctl doctor`, start a project and `gctl core stop --all`.
 
 ## One-time setup
 
-1. **npm:** create an npm account with 2FA, then an **automation** token (or a granular token with publish rights to `groundcontrol`). Add it as the `NPM_TOKEN` repository secret. `groundcontrol` is unscoped. The first `npm publish` claims the name.
+1. **npm:** create an npm account with 2FA, then an **automation** token (or a granular token with publish rights to `@selucus/groundcontrol`). Add it as the `NPM_TOKEN` repository secret. The package is scoped (`@selucus/…`) because npm rejects the unscoped `groundcontrol` as too close to `ground-control`.
 2. **Make the repository public** before the first publish. `npm publish --provenance` needs a public repo, and the Homebrew formula's homepage and the npm package page link to it. Check Settings → General → Danger Zone → Change visibility, then confirm the README, SECURITY.md and issue templates are ready.
 3. **Actions variable:** set `PUBLISH_NPM` = `true` (Settings → Secrets and variables → Actions → Variables) to enable the `npm-publish` job. While it's unset, a tag only builds and drafts the GitHub Release. The job runs in the `npm` environment, so you can add required reviewers there for a manual gate.
 4. **Homebrew tap:** create the public repo `Selucus/homebrew-tap` with `Formula/groundcontrol.rb` copied from `packaging/homebrew/groundcontrol.rb`, after the first npm publish (see step 8).
@@ -60,7 +60,7 @@ For a full end-to-end check without touching your own install, install the tarba
 4. **Check locally:**
    ```sh
    pnpm install && pnpm -s build && pnpm -s vitest run
-   pnpm release:pack && packaging/smoke.sh out/groundcontrol-0.2.0.tgz
+   pnpm release:pack && packaging/smoke.sh out/selucus-groundcontrol-0.2.0.tgz
    (cd packages/tray/src-tauri && cargo check --locked)
    ```
 5. **Commit and tag:**
@@ -77,12 +77,12 @@ For a full end-to-end check without touching your own install, install the tarba
    - `npm-publish` (only when `PUBLISH_NPM` is `true`): publishes that exact tarball with `--provenance`. Pre-release versions such as `0.2.0-beta.1` go to the `next` dist-tag. Then it checks that the registry's tarball has the same sha256.
 7. **Publish to npm**, if the job is disabled or you prefer to publish by hand. Download the `.tgz` from the draft release, then run:
    ```sh
-   npm publish groundcontrol-0.2.0.tgz --access public
+   npm publish selucus-groundcontrol-0.2.0.tgz --access public
    ```
-   Then check it like a new user would: `npm i -g groundcontrol@0.2.0 && gctl --version`.
+   Then check it like a new user would: `npm i -g @selucus/groundcontrol@0.2.0 && gctl --version`.
 8. **Update Homebrew:**
    ```sh
-   curl -sL https://registry.npmjs.org/groundcontrol/-/groundcontrol-0.2.0.tgz | shasum -a 256
+   curl -sL https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-0.2.0.tgz | shasum -a 256
    ```
    The result must equal the sha256 from the `pack` job. Put it in `packaging/homebrew/groundcontrol.rb` (commit to `main`) and in `Formula/groundcontrol.rb` in `Selucus/homebrew-tap`. Then check it:
    ```sh
@@ -95,5 +95,5 @@ For a full end-to-end check without touching your own install, install the tarba
 ## If something goes wrong
 
 - **The tag check failed:** run `pnpm release:version X.Y.Z`, commit, then move the tag: `git tag -fa vX.Y.Z && git push -f origin vX.Y.Z`. Delete the failed draft release first.
-- **A bad version reached npm:** you can't republish a version. Run `npm deprecate groundcontrol@X.Y.Z "reason"` and release X.Y.Z+1. `npm unpublish` only works within 72 hours and blocks that version number for good.
+- **A bad version reached npm:** you can't republish a version. Run `npm deprecate @selucus/groundcontrol@X.Y.Z "reason"` and release X.Y.Z+1. `npm unpublish` only works within 72 hours and blocks that version number for good.
 - **Homebrew install fails building better-sqlite3:** its prebuilt binaries follow Node's ABI. A new Node major sometimes comes out before better-sqlite3 supports it. Bump `better-sqlite3` in `packages/core` and `packages/groundcontrol` together.

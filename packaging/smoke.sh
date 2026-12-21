@@ -3,7 +3,7 @@
 # run: `gctl --version` matches the package, and `groundcontrol-mcp` answers an MCP
 # initialize + tools/list over stdio. Starts no core and touches no real config.
 #
-#   packaging/smoke.sh out/groundcontrol-0.1.0.tgz
+#   packaging/smoke.sh out/selucus-groundcontrol-0.1.0.tgz
 set -euo pipefail
 TGZ="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 T="$(mktemp -d)"
@@ -41,4 +41,4 @@ node -e '
   const D = require(process.argv[1]);
   new D(":memory:").prepare("select 1").get();
   console.log("✓ better-sqlite3 loads");
-' "$T/prefix/lib/node_modules/groundcontrol/node_modules/better-sqlite3"
+' "$T/prefix/lib/node_modules/@selucus/groundcontrol/node_modules/better-sqlite3"

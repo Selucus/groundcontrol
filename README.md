@@ -15,7 +15,7 @@ A personal manager for local dev servers. Ground Control finds your projects, ru
 Needs macOS or Linux and Node 22+.
 
 ```sh
-npm i -g groundcontrol                  # or: brew install selucus/tap/groundcontrol
+npm i -g @selucus/groundcontrol        # or: brew install selucus/tap/groundcontrol
 gctl setup
 ```
 

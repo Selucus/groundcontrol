@@ -5,12 +5,12 @@
 #
 # It installs the published npm package, so publish to npm first. On each release, bump
 # `url` and `sha256` (see docs/releasing.md):
-#   curl -sL https://registry.npmjs.org/groundcontrol/-/groundcontrol-X.Y.Z.tgz | shasum -a 256
+#   curl -sL https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-X.Y.Z.tgz | shasum -a 256
 # The release workflow also prints the sha256 of the tarball it built; they must match.
 class Groundcontrol < Formula
   desc "Manage local dev servers: stable ports, nice localhost URLs, dashboard, MCP"
   homepage "https://github.com/Selucus/groundcontrol"
-  url "https://registry.npmjs.org/groundcontrol/-/groundcontrol-0.1.0.tgz"
+  url "https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-0.1.0.tgz"
   sha256 "7fb31ee95a6638bdc5d4f4944e382e3ff4923de6f9432fee8e1e372f4ea77ebd"
   license "MIT"
 
