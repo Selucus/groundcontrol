@@ -85,7 +85,6 @@ In the dashboard, press **⌘K** for the command palette. Other shortcuts: `/` s
   - an ASGI/WSGI app object
 
   They run through `uv run`, `poetry run` or `.venv/bin`. Python projects that don't serve anything (CLIs, libraries) are skipped.
-- **Rojo (Roblox) projects:** `default.project.json` runs as `rojo serve`.
 - **Frontends and their backends:** if a frontend's dev proxy points at `127.0.0.1:<port>` (for example Vite `server.proxy`), the backend in the same folder gets that port, and starting the frontend starts the backend first.
 
 `gctl info <id>` shows the command Ground Control found and where it came from. Anything else can be added with `gctl add <path>` and a custom command.
