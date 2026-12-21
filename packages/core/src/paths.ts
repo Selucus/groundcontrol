@@ -12,14 +12,6 @@ export const SERVICE_LABEL = `dev.${APP_ID}.core`;
 /** systemd --user unit (Linux). */
 export const SERVICE_UNIT = `${APP_ID}.service`;
 
-/**
- * The product's earlier name. Only `groundcontrol migrate-devdock` (and the hints that
- * point to it) use these, to find and move a Devdock-era install.
- */
-export const LEGACY_APP_ID = "devdock";
-export const LEGACY_SERVICE_LABEL = `dev.${LEGACY_APP_ID}.core`;
-export const LEGACY_SERVICE_UNIT = `${LEGACY_APP_ID}-core.service`;
-
 /** Expand a leading "~" to the user's home directory. */
 export function expandHome(p: string, home: string = os.homedir()): string {
   if (p === "~") return home;
@@ -48,22 +40,16 @@ export interface GroundControlPaths {
 }
 
 /**
- * File locations (§4). Overridable with GROUNDCONTROL_CONFIG_DIR / GROUNDCONTROL_STATE_DIR
- * (used by tests and for running a second instance; the old DEVDOCK_CONFIG_DIR /
- * DEVDOCK_STATE_DIR are still read as deprecated fallbacks), then the XDG variables.
+ * File locations. Overridable with GROUNDCONTROL_CONFIG_DIR / GROUNDCONTROL_STATE_DIR
+ * (used by tests and for running a second instance), then the XDG variables.
  */
 export function resolvePaths(env: NodeJS.ProcessEnv = process.env): GroundControlPaths {
-  return pathsFor(APP_ID, env.GROUNDCONTROL_CONFIG_DIR ?? env.DEVDOCK_CONFIG_DIR, env.GROUNDCONTROL_STATE_DIR ?? env.DEVDOCK_STATE_DIR, env);
+  return pathsFor(APP_ID, env.GROUNDCONTROL_CONFIG_DIR, env.GROUNDCONTROL_STATE_DIR, env);
 }
 
-/** Where a Devdock-era install kept its files (XDG-aware, no env overrides). */
-export function legacyPaths(env: NodeJS.ProcessEnv = process.env): GroundControlPaths {
-  return pathsFor(LEGACY_APP_ID, undefined, undefined, env);
-}
-
-/** Is a private instance requested (sandbox, tests)? Includes the deprecated DEVDOCK_* names. */
+/** Is a private instance requested (sandbox, tests)? */
 export function privateInstance(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(env.GROUNDCONTROL_STATE_DIR || env.GROUNDCONTROL_CONFIG_DIR || env.DEVDOCK_STATE_DIR || env.DEVDOCK_CONFIG_DIR);
+  return Boolean(env.GROUNDCONTROL_STATE_DIR || env.GROUNDCONTROL_CONFIG_DIR);
 }
 
 function pathsFor(appId: string, configOverride: string | undefined, stateOverride: string | undefined, env: NodeJS.ProcessEnv): GroundControlPaths {

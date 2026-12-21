@@ -58,7 +58,7 @@ docs/       architecture, status and known limitations, releasing
 ## Conventions
 
 - **TypeScript, ESM, strict.** Validate data from outside (config, HTTP bodies, WebSocket messages) with the Zod schemas in `packages/shared`.
-- **Comments explain *why*, not what.** Leave a comment for a non-obvious constraint, such as a platform quirk, a race, a security check or a browser behaviour. References like `§15` point to sections of the original design doc; keep them when you edit nearby code.
+- **Comments explain *why*, not what.** Leave a comment for a non-obvious constraint, such as a platform quirk, a race, a security check or a browser behaviour.
 - **Security checks stay in the API layer** (`packages/core/src/api.ts`). Any new mutating endpoint must decide whether MCP (`sourceOf(c) === "mcp"`) may call it, and whether it needs a confirmation. Update [SECURITY.md](SECURITY.md) when this behaviour changes.
 - **Don't add dependencies lightly.** Production dependencies must be MIT/ISC/BSD/Apache-2.0-compatible.
 - **Tests live in `packages/<pkg>/test/*.test.ts`** and run from the root with vitest. Prefer fast unit tests (parsers, detectors, config). Integration tests that start processes should use `fixtures/` and temporary directories (`GROUNDCONTROL_CONFIG_DIR`, `GROUNDCONTROL_STATE_DIR`), and must clean up after themselves.

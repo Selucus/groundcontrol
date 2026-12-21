@@ -1,7 +1,7 @@
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * "Starting blog…" page served while a stopped project boots (§9). It polls a
+ * "Starting blog…" page served while a stopped project boots. It polls a
  * status endpoint on the same host (Caddy routes it to core while the project
  * is down) and reloads once the dev server answers.
  */

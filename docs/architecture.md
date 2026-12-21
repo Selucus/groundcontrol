@@ -76,3 +76,13 @@ These locations honour `XDG_CONFIG_HOME` / `XDG_STATE_HOME`. `GROUNDCONTROL_CONF
 | `@groundcontrol/web` | React dashboard, built to static files that core serves | shared |
 | `@groundcontrol/tray` | Tauri v2 menu-bar app (Rust) | talks to core over HTTP only |
 | `groundcontrol` | the published npm package: cli, core and mcp bundled into one `dist/` (plus the dashboard in `dist/web`); see [releasing.md](releasing.md) | better-sqlite3 (everything else is bundled) |
+
+## Known limitations
+
+- Activity (for idle detection) is tracked only through `*.localhost` URLs. Visiting a dev server on `localhost:<port>` directly doesn't count.
+- Linux support (`ss`, `/proc`, setcap advice) is implemented, but only the parsers have tests. The systemd user unit hasn't been tested on a real Linux login.
+- Start-at-login and restart-after-crash under launchd haven't been verified in a real login session. `gctl core start` doesn't rely on them; it kickstarts the service explicitly.
+- HTTPS needs `gctl trust` (sudo) once; until then browsers warn. Set `https: false` for plain HTTP.
+- If another program owns ports 80/443 (OrbStack, for example), Caddy falls back to 8080/8443 and every URL includes the port. `gctl doctor` reports this.
+- Core stays under ~1% CPU when idle, but uses a few percent while a project prints thousands of log lines a second, because it tails the log files itself.
+- The tray's global shortcut opens the dashboard (which has the ⌘K palette) rather than a separate palette window.

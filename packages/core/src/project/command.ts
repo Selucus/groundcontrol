@@ -5,7 +5,7 @@ export function shq(s: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/** The flag appended so the server uses the assigned port (§7). Empty when PORT env is enough. */
+/** The flag appended so the server uses the assigned port. Empty when PORT env is enough. */
 export function portFlags(framework: Framework, port: number): string[] {
   switch (framework) {
     case "vite":
@@ -33,7 +33,7 @@ export interface CommandInput {
   portFlag: boolean;
 }
 
-/** Build the shell command for a project (§5, §7). Returns null if nothing is runnable. */
+/** Build the shell command for a project. Returns null if nothing is runnable. */
 export function buildCommand(i: CommandInput): string | null {
   if (i.command) return i.command;
   if (!i.script) return null;
@@ -54,7 +54,7 @@ export interface ToolAvailability {
 }
 
 /**
- * Wrap a command so it runs on the project's Node version (§5).
+ * Wrap a command so it runs on the project's Node version.
  * Volta's shims already pick the right version, so no wrapping is needed.
  */
 export function wrapNodeVersion(

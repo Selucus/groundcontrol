@@ -22,7 +22,7 @@ function writePkg(dir: string, pkg: Record<string, unknown>): void {
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(pkg));
 }
 
-describe("API security (§15)", () => {
+describe("API security", () => {
   let api: Awaited<ReturnType<typeof import("../src/api.js").createApi>>;
 let apiApp: import("../src/app.js").App;
   let token: string;
@@ -317,7 +317,7 @@ let apiApp: import("../src/app.js").App;
   });
 });
 
-describe("Scanner (§6)", () => {
+describe("Scanner", () => {
   let root: string;
   let db: Db;
   let registry: Registry;
@@ -450,7 +450,7 @@ describe("Scanner (§6)", () => {
   });
 });
 
-describe("Idle policy (§9)", () => {
+describe("Idle policy", () => {
   it("is idle only when running and inactive longer than the threshold", () => {
     const cfg = path.join(tmp("groundcontrol-idle-"), "config.yaml");
     fs.writeFileSync(cfg, "settings:\n  idle:\n    thresholdHours: 1\n");

@@ -252,11 +252,11 @@ describe("preferredId (naming with context)", async () => {
   const { preferredId, uniqueId } = await import("../src/project/detect.js");
   const root = "/Users/me/projects";
   it("keeps distinctive package names", () => {
-    expect(preferredId({ dir: `${root}/dj-learner`, pkg: { name: "mixlab" }, scanRoot: root, soleInTopFolder: true })).toBe("mixlab");
-    expect(preferredId({ dir: `${root}/drone/studio-web`, pkg: { name: "studio-web" }, scanRoot: root, soleInTopFolder: true })).toBe("studio-web");
+    expect(preferredId({ dir: `${root}/beat-lab`, pkg: { name: "beatbox" }, scanRoot: root, soleInTopFolder: true })).toBe("beatbox");
+    expect(preferredId({ dir: `${root}/weather/station-dashboard`, pkg: { name: "station-dashboard" }, scanRoot: root, soleInTopFolder: true })).toBe("station-dashboard");
   });
   it("names generic packages after their project folder", () => {
-    expect(preferredId({ dir: `${root}/applicant-insights/web`, pkg: { name: "web" }, scanRoot: root, soleInTopFolder: true })).toBe("applicant-insights");
+    expect(preferredId({ dir: `${root}/job-board/web`, pkg: { name: "web" }, scanRoot: root, soleInTopFolder: true })).toBe("job-board");
     expect(preferredId({ dir: `${root}/shop/apps/web`, pkg: { name: "web" }, scanRoot: root, soleInTopFolder: false })).toBe("shop-web");
     expect(preferredId({ dir: `${root}/blog`, pkg: { name: "my-app" }, scanRoot: root, soleInTopFolder: true })).toBe("blog");
     expect(preferredId({ dir: `${root}/web`, pkg: { name: "web" }, scanRoot: root, soleInTopFolder: true })).toBe("web");

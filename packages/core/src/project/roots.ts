@@ -100,7 +100,7 @@ export async function suggestScanRoots(
     if (level > 0 && projects.length >= min) {
       out.push({ path: dir, projects: projects.length, examples: projects.slice(0, 4).map((p) => path.basename(p)) });
     }
-    // Keep going: ~/Documents may hold two projects and ~/Documents/Uni/Coding twenty.
+    // Keep going: ~/Documents may hold two projects and ~/Documents/archive/side twenty.
     for (const k of kids) if (!projects.includes(k)) await walk(k, level + 1);
   };
   await walk(home, 0);

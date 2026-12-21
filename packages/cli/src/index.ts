@@ -5,8 +5,6 @@ import { clientFromEnv, connectInfo, packageVersion, resolvePaths, stopAllRecord
 import { ApiError, type GroundControlClient, type LogEntry, type LogLine, type ProjectView, type StartResult, type WsServerMessage } from "@groundcontrol/shared";
 import { Command, InvalidArgumentError } from "commander";
 import WebSocket from "ws";
-import { migratePm2 } from "./migrate.js";
-import { migrateDevdock } from "./migrate-devdock.js";
 import { coreLogs, coreRestart, coreStart, coreStop, health, serviceStatus, serviceUninstall } from "./service.js";
 import { doctor, setup, trust, untrust } from "./setup.js";
 import { uninstall } from "./uninstall.js";
@@ -1159,24 +1157,6 @@ core
     run(async () => {
       const file = await serviceUninstall();
       console.log(file ? `removed ${file}` : "no login service was installed");
-    }),
-  );
-
-program
-  .command("migrate-pm2")
-  .description("move a PM2-based Devdock install out of PM2 (leaves your other PM2 processes alone)")
-  .action(() =>
-    run(async () => {
-      await migratePm2();
-    }),
-  );
-
-program
-  .command("migrate-devdock")
-  .description("move a Devdock install (Ground Control's earlier name) to Ground Control: stops it, moves its config, state and HTTPS CA, starts the new service and the projects that were running")
-  .action(() =>
-    run(async () => {
-      await migrateDevdock();
     }),
   );
 

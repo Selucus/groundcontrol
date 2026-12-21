@@ -16,7 +16,7 @@ export function connectInfo(env: NodeJS.ProcessEnv = process.env): ConnectInfo {
   return connectInfoFor(resolvePaths(env), env);
 }
 
-/** connectInfo for a given set of paths (e.g. a Devdock-era install being migrated). */
+/** connectInfo for a given set of paths. */
 export function connectInfoFor(paths: GroundControlPaths, env: NodeJS.ProcessEnv = process.env): ConnectInfo {
   let apiPort = 7777;
   try {

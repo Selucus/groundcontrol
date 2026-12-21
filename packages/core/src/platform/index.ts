@@ -13,7 +13,7 @@ export interface Listener {
 }
 
 /**
- * Everything OS-specific lives behind this interface (§2, §18 notes):
+ * Everything OS-specific lives behind this interface:
  * port detection, cwd lookup, shell choice and privileged-port advice.
  */
 export interface Platform {

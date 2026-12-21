@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Return the API token (§15), creating it on first run: 32 random bytes as hex,
+ * Return the API token, creating it on first run: 32 random bytes as hex,
  * file mode 600. Tightens the mode if someone loosened it.
  */
 export function ensureToken(file: string): string {

@@ -43,7 +43,7 @@ export interface ScannerEvents {
   scanned: [ScanResult];
 }
 
-/** Finds projects on disk (§6) and keeps the registry in sync. */
+/** Finds projects on disk and keeps the registry in sync. */
 export class Scanner extends EventEmitter<ScannerEvents> {
   #running: Promise<ScanResult> | null = null;
   #again = false;
@@ -117,7 +117,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
 
     const runnable = (f: Found) => chooseScript(f.pkg?.scripts) !== null || f.detected !== null;
     // Nest a project under the closest enclosing monorepo root or project
-    // (e.g. drone-world-model/studio-web under the drone-world-model backend).
+    // (e.g. weather-station/station-dashboard under the weather-station backend).
     const containers = [...found.values()].filter((f) => f.monorepoRoot || runnable(f)).map((f) => f.dir);
     for (const f of found.values()) {
       let best: string | null = null;
@@ -130,7 +130,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     const keep = [...found.values()].filter((f) => {
       if (f.configured) return true;
       if (f.monorepoRoot) return true; // shown as a group header even without a dev script
-      // §6: workspace packages need a dev script (libraries often have "start" for watch builds).
+      // Workspace packages need a dev script (libraries often have "start" for watch builds).
       if (f.parentDir && found.get(f.parentDir)?.monorepoRoot) return typeof f.pkg?.scripts?.dev === "string" || f.detected !== null;
       return runnable(f);
     });
@@ -193,7 +193,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
         continue;
       }
 
-      // Relink: a missing project whose folder moved (§15). The package name alone isn't
+      // Relink: a missing project whose folder moved. The package name alone isn't
       // enough (generic names like "web" or "app" would hijack an unrelated project's id,
       // port and settings); the folder name or the git remote must match too.
       const relink = f.pkg?.name
@@ -294,7 +294,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     return this.registry.events({ projectId: id, types: ["forgotten"], limit: 1 }).length > 0;
   }
 
-  /** Rescan every 10 minutes and on file-system changes in the roots (§6). */
+  /** Rescan every 10 minutes and on file-system changes in the roots. */
   #watchChain: Promise<void> = Promise.resolve();
 
   /** Serialized so overlapping config changes can't leak watchers/intervals. */

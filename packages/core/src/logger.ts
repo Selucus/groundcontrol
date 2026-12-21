@@ -12,7 +12,7 @@ export interface LoggerOptions {
   sync?: boolean;
 }
 
-/** Core's logger (§15): JSON lines to a file so `gctl doctor` and humans can read them. */
+/** Core's logger: JSON lines to a file so `gctl doctor` and humans can read them. */
 export function createLogger(opts: LoggerOptions = {}): Logger {
   const level = opts.level ?? process.env.GROUNDCONTROL_LOG_LEVEL ?? "info";
   if (!opts.file) return pino({ level, base: { name: "groundcontrol-core" } });

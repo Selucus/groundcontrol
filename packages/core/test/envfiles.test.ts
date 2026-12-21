@@ -32,7 +32,7 @@ describe("missingEnvKeys", () => {
 describe("env wiring", () => {
   it("names env vars after project ids", () => {
     expect(envName("my-api")).toBe("MY_API");
-    expect(envName("drone.world-model")).toBe("DRONE_WORLD_MODEL");
+    expect(envName("weather.station-api")).toBe("WEATHER_STATION_API");
   });
 
   it("expands ${id.url|port|direct} and leaves unknown refs alone", () => {

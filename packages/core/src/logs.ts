@@ -26,7 +26,7 @@ export interface LogFiles {
 }
 
 export interface LogServiceEvents {
-  /** Batched lines, flushed every 50ms with at most 500 lines (§15). */
+  /** Batched lines, flushed every 50ms with at most 500 lines. */
   batch: [LogLine[]];
   line: [LogLine];
 }

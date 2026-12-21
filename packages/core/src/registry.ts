@@ -123,7 +123,7 @@ export interface RegistryEvents {
   changed: [string[]];
 }
 
-/** SQLite-backed project registry + event log + runs (§4). */
+/** SQLite-backed project registry + event log + runs. */
 /** Run settings a worktree variant takes from its parent project. */
 const WORKTREE_INHERITS = new Set(["script", "command", "portFlag", "env", "readyPattern", "healthPath", "preserveHost", "dependsOn", "memoryRestartMB", "agentProtected"]);
 
@@ -303,7 +303,7 @@ export class Registry extends EventEmitter<RegistryEvents> {
   // ---- ports ---------------------------------------------------------------
 
   /**
-   * Make sure an enabled project has a stable port (§7). Pinned ports win.
+   * Make sure an enabled project has a stable port. Pinned ports win.
    * `busy` holds ports something else is listening on right now.
    */
   ensurePort(id: string, busy: Set<number>): number {

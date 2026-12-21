@@ -62,7 +62,7 @@ function safeEqual(a: string, b: string): boolean {
 const isLoopback = (addr: string | undefined) =>
   !!addr && (addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1");
 
-/** Hosts and origins allowed to talk to core (§15: DNS rebinding + CSRF protection). */
+/** Hosts and origins allowed to talk to core (guards against DNS rebinding and CSRF). */
 export function allowedHosts(app: App): { hosts: Set<string>; origins: Set<string> } {
   const s = app.config.current.settings;
   const dash = DASHBOARD_HOST(s.tld);
@@ -297,7 +297,7 @@ export function createApi(app: App): Hono<Env> {
     if (sourceOf(c) === "mcp") return c.json({ error: "configuration cannot be changed through MCP" }, 403);
     const patch = (await c.req.json().catch(() => null)) as ProjectPatch | null;
     if (!patch || typeof patch !== "object") return c.json({ error: "body must be a JSON object" }, 400);
-    // §15: anything that decides what code runs (a custom command, or env such as
+    // Anything that decides what code runs (a custom command, or env such as
     // NODE_OPTIONS/BASH_ENV/PATH) needs an explicit confirmation.
     const risky = Boolean(patch.command) || (patch.env !== undefined && patch.env !== null && Object.keys(patch.env).length > 0);
     if (risky && c.req.query("confirm") !== "command" && c.req.header("x-groundcontrol-confirm") !== "command") {
@@ -684,7 +684,7 @@ export function createApi(app: App): Hono<Env> {
 
   api.route("/api/v1", v1);
 
-  // ---- wake on request (§9) -------------------------------------------------------
+  // ---- wake on request -------------------------------------------------------
   api.get("/wake/:id/*", (c) => wake(c));
   api.get("/wake/:id", (c) => wake(c));
   const wake = (c: Context<Env>) => {
@@ -757,7 +757,7 @@ export function createApi(app: App): Hono<Env> {
     if (!inside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dir, "index.html");
     const ext = path.extname(file);
     if (file.endsWith("index.html")) {
-      // §12: the token is injected only for loopback requests with a valid Host (checked above).
+      // The token is injected only for loopback requests with a valid Host (checked above).
       const html = fs
         .readFileSync(file, "utf8")
         .replace("</head>", `<meta name="groundcontrol-token" content="${app.token}"></head>`);

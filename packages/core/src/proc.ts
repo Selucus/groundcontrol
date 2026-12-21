@@ -5,7 +5,7 @@ const exec = promisify(execFile);
 
 /**
  * One `ps` snapshot of every process, shared by tree lookups and metrics so
- * that sampling 15 projects costs one process spawn, not 30 (§9, criterion 8).
+ * that sampling 15 projects costs one process spawn, not 30.
  */
 export interface ProcRow {
   pid: number;

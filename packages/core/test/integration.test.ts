@@ -1,5 +1,5 @@
 /**
- * Integration tests against the real supervisor (real processes) in a private state dir (§17).
+ * Integration tests against the real supervisor (real processes) in a private state dir.
  * Set GROUNDCONTROL_STOP_LOOPS=50 to run the acceptance-criterion stop loop in full.
  */
 import { execFileSync } from "node:child_process";

@@ -88,7 +88,7 @@ export async function suggestRoots(): Promise<string[]> {
   const home = os.homedir();
   const names = ["projects", "Projects", "code", "Code", "dev", "Developer", "src", "work", "repos", "git", "sites"];
   const named = names.map((n) => path.join(home, n)).filter((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
-  // Also folders anywhere under ~ that hold several projects (e.g. ~/Documents/Uni/Coding).
+  // Also folders anywhere under ~ that hold several projects (e.g. ~/Documents/archive/side).
   const found = (await suggestScanRoots(named)).map((s) => s.path);
   return [...named, ...found];
 }

@@ -65,7 +65,7 @@ export function hostOf(url: string | null): string {
 }
 
 /**
- * Splits a project URL for display: "drone-world-model" + ".localhost" + ":8443". The port is
+ * Splits a project URL for display: "weather-station" + ".localhost" + ":8443". The port is
  * dropped when it's the shared proxy port (shown once in the column header instead).
  */
 export function splitUrl(url: string, proxyPort: string | null): { name: string; suffix: string; port: string } {

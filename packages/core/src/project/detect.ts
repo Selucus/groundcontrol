@@ -22,7 +22,7 @@ export function readPackageJson(dir: string): PackageJson | null {
   }
 }
 
-/** Script priority from §6. */
+/** Which package.json script runs the dev server, in order of preference. */
 export const SCRIPT_PRIORITY = ["dev", "start:dev", "serve", "start"] as const;
 
 export function chooseScript(scripts: Record<string, string> | undefined, override?: string): string | null {
@@ -32,7 +32,7 @@ export function chooseScript(scripts: Record<string, string> | undefined, overri
   return null;
 }
 
-/** Project ID rules (§4): slug of the package name without scope, else the folder name. */
+/** Project ID rules: slug of the package name without scope, else the folder name. */
 export function slugify(raw: string): string {
   const unscoped = raw.replace(/^@[^/]+\//, "");
   const slug = unscoped
@@ -66,10 +66,10 @@ export interface NameContext {
 }
 
 /**
- * A human-sensible ID (§4, with context). Distinctive package names are kept
- * ("mixlab"). Generic ones ("web", "app", "api"…) borrow the nearest meaningful
- * folder: applicant-insights/web → "applicant-insights" (or
- * "applicant-insights-web" when the folder holds several projects). Workspace
+ * A human-sensible ID that takes the folder layout into account. Distinctive package names are kept
+ * ("beatbox"). Generic ones ("web", "app", "api"…) borrow the nearest meaningful
+ * folder: job-board/web → "job-board" (or
+ * "job-board-web" when the folder holds several projects). Workspace
  * packages are prefixed with their monorepo: @groundcontrol/tray → "groundcontrol-tray".
  */
 export function preferredId(ctx: NameContext): string {
@@ -104,8 +104,7 @@ export function preferredId(ctx: NameContext): string {
 }
 
 /** IDs that would collide with Ground Control's own hostnames (groundcontrol.localhost is the dashboard). */
-// "devdock" (the earlier name) stays reserved so an old bookmark never lands on a project.
-export const RESERVED_IDS = new Set(["groundcontrol", "devdock"]);
+export const RESERVED_IDS = new Set(["groundcontrol"]);
 
 export function baseId(dir: string, pkg: PackageJson | null): string {
   return slugify(pkg?.name?.trim() || path.basename(dir));

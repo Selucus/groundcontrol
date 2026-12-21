@@ -21,7 +21,7 @@ const write = (rel: string, body: string) => {
 describe("pyproject parsing", () => {
   it("reads name, dependencies, groups and console scripts", () => {
     const info = readPyproject(`[project]
-name = "attest"
+name = "ledger"
 dependencies = [
   "typer>=0.9",
   "pyyaml",
@@ -29,17 +29,17 @@ dependencies = [
 [dependency-groups]
 studio = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
 [project.scripts]
-attest = "attest.cli:app"
+ledger = "ledger.cli:app"
 `);
-    expect(info.name).toBe("attest");
+    expect(info.name).toBe("ledger");
     expect([...info.deps]).toEqual(expect.arrayContaining(["typer", "pyyaml", "fastapi", "uvicorn"]));
-    expect(info.scripts).toEqual({ attest: "attest.cli:app" });
+    expect(info.scripts).toEqual({ ledger: "ledger.cli:app" });
   });
 });
 
 describe("detectNonNode", () => {
   it("ignores Python projects that don't serve anything", () => {
-    write("pyproject.toml", '[project]\nname = "shorts"\ndependencies = ["click"]\n');
+    write("pyproject.toml", '[project]\nname = "clipper"\ndependencies = ["click"]\n');
     expect(detectNonNode(dir)).toBeNull();
   });
 
@@ -52,15 +52,15 @@ describe("detectNonNode", () => {
   it("uses a run script that starts a server", () => {
     write("pyproject.toml", '[project]\nname = "site"\ndependencies = ["fastapi", "uvicorn"]\n');
     write("uv.lock", "");
-    write("scripts/run_site.sh", 'export PORT="${PORT:-8000}"\nuv run uvicorn contributor_site.app:app --port "$PORT"\n');
+    write("scripts/run_site.sh", 'export PORT="${PORT:-8000}"\nuv run uvicorn docs_site.app:app --port "$PORT"\n');
     expect(detectNonNode(dir)).toMatchObject({ command: "bash scripts/run_site.sh", framework: "fastapi", packageManager: "uv", source: "scripts/run_site.sh" });
   });
 
   it("finds a `serve` CLI command that takes --port", () => {
-    write("pyproject.toml", '[project]\nname = "attest"\ndependencies = ["typer", "fastapi", "uvicorn"]\n[project.scripts]\nattest = "attest.cli:app"\n');
+    write("pyproject.toml", '[project]\nname = "ledger"\ndependencies = ["typer", "fastapi", "uvicorn"]\n[project.scripts]\nledger = "ledger.cli:app"\n');
     write("uv.lock", "");
-    write("src/attest/cli.py", "@app.command()\ndef serve(\n    port: int = typer.Option(8765),\n    host: str = '127.0.0.1',\n) -> None:\n    ...\n");
-    expect(detectNonNode(dir)).toMatchObject({ command: "uv run attest serve --port $PORT", needsInstall: true, installCommand: "uv sync" });
+    write("src/ledger/cli.py", "@app.command()\ndef serve(\n    port: int = typer.Option(8765),\n    host: str = '127.0.0.1',\n) -> None:\n    ...\n");
+    expect(detectNonNode(dir)).toMatchObject({ command: "uv run ledger serve --port $PORT", needsInstall: true, installCommand: "uv sync" });
   });
 
   it("finds a FastAPI app object (src layout)", () => {
@@ -94,17 +94,17 @@ describe("detectNonNode", () => {
 describe("scanner with a Python backend and its frontend", () => {
   it("nests the frontend, names by folder, pins the backend to the proxied port and starts it first", async () => {
     const root = path.join(dir, "code");
-    const backend = path.join(root, "drone-world-model");
-    fs.mkdirSync(path.join(backend, "studio-web"), { recursive: true });
-    fs.writeFileSync(path.join(backend, "pyproject.toml"), '[project]\nname = "attest"\ndependencies = ["fastapi", "uvicorn"]\n[project.scripts]\nattest = "attest.cli:app"\n');
+    const backend = path.join(root, "weather-station");
+    fs.mkdirSync(path.join(backend, "station-dashboard"), { recursive: true });
+    fs.writeFileSync(path.join(backend, "pyproject.toml"), '[project]\nname = "ledger"\ndependencies = ["fastapi", "uvicorn"]\n[project.scripts]\nledger = "ledger.cli:app"\n');
     fs.writeFileSync(path.join(backend, "uv.lock"), "");
-    fs.mkdirSync(path.join(backend, "src/attest"), { recursive: true });
-    fs.writeFileSync(path.join(backend, "src/attest/cli.py"), "def serve(port: int = 8765):\n    pass\n");
-    fs.writeFileSync(path.join(backend, "studio-web/package.json"), JSON.stringify({ name: "studio-web", scripts: { dev: "vite" }, devDependencies: { vite: "1" } }));
-    fs.writeFileSync(path.join(backend, "studio-web/vite.config.ts"), 'export default { server: { proxy: { "/api": "http://127.0.0.1:8765" } } }');
+    fs.mkdirSync(path.join(backend, "src/ledger"), { recursive: true });
+    fs.writeFileSync(path.join(backend, "src/ledger/cli.py"), "def serve(port: int = 8765):\n    pass\n");
+    fs.writeFileSync(path.join(backend, "station-dashboard/package.json"), JSON.stringify({ name: "station-dashboard", scripts: { dev: "vite" }, devDependencies: { vite: "1" } }));
+    fs.writeFileSync(path.join(backend, "station-dashboard/vite.config.ts"), 'export default { server: { proxy: { "/api": "http://127.0.0.1:8765" } } }');
     // A Python CLI with nothing to serve is skipped.
-    fs.mkdirSync(path.join(root, "video-thing"), { recursive: true });
-    fs.writeFileSync(path.join(root, "video-thing/pyproject.toml"), '[project]\nname = "shorts"\ndependencies = ["click"]\n');
+    fs.mkdirSync(path.join(root, "clip-tool"), { recursive: true });
+    fs.writeFileSync(path.join(root, "clip-tool/pyproject.toml"), '[project]\nname = "clipper"\ndependencies = ["click"]\n');
 
     const cfg = path.join(dir, "config.yaml");
     fs.writeFileSync(cfg, `settings:\n  scanRoots: ["${root}"]\n  portRange: [4100, 4199]\n`);
@@ -114,15 +114,15 @@ describe("scanner with a Python backend and its frontend", () => {
     await new Scanner(registry, pino({ level: "silent" })).scan();
 
     const ids = registry.list().map((r) => r.id).sort();
-    expect(ids).toEqual(["drone-world-model", "studio-web"]);
-    const be = registry.resolved("drone-world-model")!;
+    expect(ids).toEqual(["station-dashboard", "weather-station"]);
+    const be = registry.resolved("weather-station")!;
     expect(be.framework).toBe("fastapi");
     expect(be.runnable).toBe(true);
-    expect(be.detectedCommand).toBe("uv run attest serve --port $PORT");
+    expect(be.detectedCommand).toBe("uv run ledger serve --port $PORT");
     expect(be.hints.preferredPort).toBe(8765);
-    const fe = registry.resolved("studio-web")!;
-    expect(fe.parentId).toBe("drone-world-model");
-    expect(fe.dependsOn).toEqual(["drone-world-model"]); // implicit, from the proxy target
-    expect(registry.ensurePort("drone-world-model", new Set())).toBe(8765);
+    const fe = registry.resolved("station-dashboard")!;
+    expect(fe.parentId).toBe("weather-station");
+    expect(fe.dependsOn).toEqual(["weather-station"]); // implicit, from the proxy target
+    expect(registry.ensurePort("weather-station", new Set())).toBe(8765);
   });
 });

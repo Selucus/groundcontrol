@@ -6,7 +6,7 @@ export interface WorktreeInfo {
   root: string;
   /** The main checkout it belongs to. */
   mainRoot: string;
-  /** The worktree's name in git (`.git/worktrees/<name>`), e.g. "t3-0298ab3c". */
+  /** The worktree's name in git (`.git/worktrees/<name>`), e.g. "fix-123". */
   name: string;
 }
 
@@ -55,7 +55,7 @@ function realOr(p: string): string {
   }
 }
 
-/** "t3-0298ab3c" → "t3-0298ab3c"; "Feature/Login UI" → "feature-login-ui". */
+/** "fix-123" → "fix-123"; "Feature/Login UI" → "feature-login-ui". */
 export function worktreeSlug(name: string): string {
   return (
     name

@@ -197,9 +197,7 @@ describe("uninstall planning", () => {
     fs.symlinkSync(path.join(root, "dist", "cli.js"), path.join(bin, "gctl"));
     fs.symlinkSync(path.join(root, "dist", "cli.js"), path.join(bin, "groundcontrol"));
     fs.symlinkSync(path.join(other, "cli.js"), path.join(bin, "groundcontrol-mcp")); // someone else's
-    fs.writeFileSync(path.join(bin, "devdock"), ""); // a real file, not a link
-    fs.symlinkSync(path.join(root, "gone.js"), path.join(bin, "devdock-mcp")); // dangling, but ours
-    expect(ourLinks([bin, bin], root).sort()).toEqual([path.join(bin, "devdock-mcp"), path.join(bin, "gctl"), path.join(bin, "groundcontrol")]);
+    expect(ourLinks([bin, bin], root).sort()).toEqual([path.join(bin, "gctl"), path.join(bin, "groundcontrol")]);
   });
 
   it("leaves package-manager links alone and never purges a folder holding scan roots", () => {

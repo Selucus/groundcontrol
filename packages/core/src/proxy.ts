@@ -54,7 +54,7 @@ function unknownPage(dashboard: string): string {
 <p><a href="${esc(dashboard)}">Open the dashboard</a></p></main>`;
 }
 
-/** Build the complete Caddy JSON config from the registry (§8). Pure; snapshot-tested. */
+/** Build the complete Caddy JSON config from the registry. Pure; snapshot-tested. */
 /**
  * Caddy force-closes WebSockets on every config reload, and Ground Control reloads
  * whenever a project starts, stops or is enabled. Without a delay the dashboard
@@ -130,7 +130,7 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
 
   const allHosts = [DASHBOARD_HOST(i.tld), ...i.routes.flatMap((r) => r.hosts)];
   // macOS only lets unprivileged processes bind ports <1024 on the wildcard address,
-  // so listen on every interface but refuse non-loopback clients before any route (§15).
+  // so listen on every interface but refuse non-loopback clients before any route.
   const bind = (p: number) => [`:${p}`];
   const guard = { match: [{ not: [loopback] }], handle: [{ handler: "static_response", abort: true }], terminal: true };
   routes.unshift(guard);
@@ -166,7 +166,7 @@ export function buildCaddyConfig(i: ProxyInput): Record<string, unknown> {
   }
 
   return {
-    // enforce_origin: web pages can't drive the admin API with no-cors requests (§15).
+    // enforce_origin: web pages can't drive the admin API with no-cors requests.
     // persist: false: core pushes the whole config on every start, so Caddy needs no autosave.json (in ~/Library or ~/.config).
     admin: { listen: CADDY_ADMIN, origins: [CADDY_ADMIN, CADDY_ADMIN.replace(/^localhost:/, "127.0.0.1:")], enforce_origin: true, config: { persist: false } },
     storage: { module: "file_system", root: i.dataDir },
@@ -219,7 +219,7 @@ export function portFromBindError(err: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Runs Caddy under the supervisor and pushes whole configs to its admin API (§8). */
+/** Runs Caddy under the supervisor and pushes whole configs to its admin API. */
 export class ProxyManager {
   #status: ProxyStatus = { ok: false, httpPort: null, httpsPort: null, trusted: null };
   #timer: NodeJS.Timeout | null = null;
@@ -370,7 +370,7 @@ export class ProxyManager {
     fs.renameSync(tmp, this.configFile);
   }
 
-  /** Regenerate and push the config, debounced by 500ms (§8). */
+  /** Regenerate and push the config, debounced by 500ms. */
   schedule(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = setTimeout(() => void this.push(), 500);
@@ -508,14 +508,14 @@ export class ProxyManager {
     }
   }
 
-  /** Whether Caddy's local CA is in the system trust store (§8 HTTPS). */
+  /** Whether Caddy's local CA is in the system trust store. */
   /** Caddy's local root CA (signs the *.localhost certificate every project uses). */
   rootCertPath(): string {
     return path.join(this.input().dataDir, "pki", "authorities", "local", "root.crt");
   }
 
   /**
-   * Whether browsers will trust https://*.localhost (§8 HTTPS). On macOS this asks the
+   * Whether browsers will trust https://*.localhost. On macOS this asks the
    * keychain to evaluate Caddy's root, which covers login-keychain and system trust.
    */
   async checkTrust(): Promise<boolean | null> {

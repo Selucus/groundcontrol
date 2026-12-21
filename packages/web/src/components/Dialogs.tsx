@@ -25,7 +25,7 @@ const KIND_LABEL: Partial<Record<PortListener["kind"], string>> = {
   system: "a system process",
 };
 
-/** §7 port conflict: Stop that project / Kill it, use another port this time, or Cancel (default). */
+/** Port conflict: Stop that project / Kill it, use another port this time, or Cancel (default). */
 export function ConflictDialog() {
   const conflict = useStore((s) => s.conflict);
   if (!conflict) return null;

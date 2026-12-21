@@ -4,8 +4,6 @@ import path from "node:path";
 import { connectInfo, expandHome, packageVersion, parseConfig, resolvePaths, type GroundControlPaths } from "@groundcontrol/core/light";
 import { GroundControlClient, type HealthInfo, type ProjectView } from "@groundcontrol/shared";
 import { caddyVersion, findCaddy } from "./caddy.js";
-import { pm2EraDetected, pm2Home } from "./migrate.js";
-import { findLegacyInstall } from "./migrate-devdock.js";
 import { health as probeHealth, serviceStatus, type ServiceStatus } from "./service.js";
 import { c } from "./ui.js";
 
@@ -193,23 +191,11 @@ export function icloudChecks(roots: string[], platform: NodeJS.Platform = proces
   return out;
 }
 
-export function legacyChecks(): DoctorCheck[] {
-  const out: DoctorCheck[] = [];
-  const legacy = findLegacyInstall();
-  if (legacy) {
-    const what = [legacy.configDir && legacy.paths.configDir, legacy.stateDir && legacy.paths.stateDir, legacy.plist, legacy.unit].filter(Boolean).map((p) => tilde(String(p)));
-    out.push(failc("devdock", "An old Devdock install is still here", "gctl migrate-devdock", what.join(", ")));
-  }
-  if (pm2EraDetected()) out.push(warnc("pm2", `PM2 still has Devdock entries (${tilde(pm2Home())})`, "gctl migrate-pm2"));
-  return out;
-}
-
 export async function collectDoctor(paths: GroundControlPaths = resolvePaths()): Promise<DoctorReport> {
   const checks: DoctorCheck[] = [nodeCheck()];
   const caddy = findCaddy(paths);
   checks.push(caddyCheck(caddy, caddy ? caddyVersion(caddy.path) : null));
   checks.push(configCheck(paths));
-  checks.push(...legacyChecks());
   const svc = serviceStatus(paths);
   checks.push(serviceCheck(svc));
   const info = connectInfo();

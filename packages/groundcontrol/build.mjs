@@ -80,24 +80,66 @@ fs.cpSync(webDist, path.join(dist, "web"), { recursive: true });
 for (const f of ["README.md", "LICENSE", "CHANGELOG.md"]) fs.copyFileSync(path.join(repo, f), path.join(here, f));
 
 // Bundled packages' licences (MIT and friends require their notices to travel with the code).
-const bundledPkgs = new Map();
+// Keyed by name@version; the value is the package directory.
+const thirdParty = new Map();
+const addPkg = (dir) => {
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const key = `${meta.name}@${meta.version}`;
+  if (thirdParty.has(key)) return false;
+  thirdParty.set(key, dir);
+  return true;
+};
+// 1. Everything rolldown put into cli.js / daemon.js / mcp.js / chunks/.
 for (const chunk of out.output) {
   for (const id of chunk.type === "chunk" ? chunk.moduleIds : []) {
-    const m = /^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\//.exec(id);
-    if (m && !bundledPkgs.has(m[2])) bundledPkgs.set(m[2], m[1]);
+    const m = /^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id);
+    if (m) addPkg(m[1]);
   }
 }
-const notices = [...bundledPkgs].sort(([a], [b]) => a.localeCompare(b)).map(([name, dir]) => {
+// 2. dist/web is built separately by Vite, so take the dashboard's production dependencies:
+// packages/web's "dependencies", transitively, resolved the way Node does (walking up
+// node_modules from each package's real path). Workspace packages are ours (MIT) and are
+// not listed, but their dependencies are followed.
+const resolveDep = (fromDir, name) => {
+  for (let d = fromDir; ; d = path.dirname(d)) {
+    const candidate = path.join(d, "node_modules", name);
+    if (fs.existsSync(path.join(candidate, "package.json"))) return fs.realpathSync(candidate);
+    if (path.dirname(d) === d) return null;
+  }
+};
+{
+  const seen = new Set();
+  const queue = [path.join(repo, "packages/web")];
+  while (queue.length) {
+    const dir = queue.shift();
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    if (dir.includes(`${path.sep}node_modules${path.sep}`)) addPkg(dir);
+    const deps = { ...meta.optionalDependencies, ...meta.dependencies };
+    for (const name of Object.keys(deps).sort()) {
+      const found = resolveDep(dir, name);
+      if (found) queue.push(found);
+      else if (!meta.optionalDependencies?.[name]) throw new Error(`${meta.name}: dependency ${name} is not installed`);
+    }
+  }
+}
+const notices = [...thirdParty.values()].map((dir) => {
   const meta = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
-  const licFile = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f));
-  const text = licFile ? fs.readFileSync(path.join(dir, licFile), "utf8").trim() : `License: ${meta.license ?? "unknown"} (no licence file in the package)`;
-  return { name, version: meta.version, license: meta.license ?? "unknown", text };
+  const license = (typeof meta.license === "object" ? meta.license?.type : meta.license) ?? "unknown";
+  const licFiles = fs.readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)(\.|-|$)/i.test(f)).sort();
+  const text = licFiles.length
+    ? licFiles.map((f) => fs.readFileSync(path.join(dir, f), "utf8").replace(/\r\n/g, "\n").trim()).join("\n\n")
+    : `License: ${license} (no licence file in the package)`;
+  return { name: meta.name, version: meta.version, license, text };
 });
+notices.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true }));
 fs.writeFileSync(
   path.join(dist, "THIRD_PARTY_LICENSES.md"),
   `# Third-party software bundled in groundcontrol ${pkg.version}\n\n` +
-    `dist/ contains code from these packages (better-sqlite3 and other "dependencies" are installed separately).\n\n` +
-    notices.map((n) => `## ${n.name}@${n.version} (${n.license})\n\n\`\`\`\n${n.text}\n\`\`\`\n`).join("\n"),
+    `dist/ (including the dashboard in dist/web) contains code from these packages ` +
+    `(better-sqlite3 and other "dependencies" are installed separately).\n\n` +
+    notices.map((n) => `## ${n.name}@${n.version} (${n.license})\n\n\`\`\`\n${n.text.replace(/```/g, "` ` `")}\n\`\`\`\n`).join("\n"),
 );
 
 const files = [];

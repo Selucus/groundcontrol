@@ -508,7 +508,7 @@ export class App extends EventEmitter<AppEvents> {
 
   /**
    * `dir` is inside a git worktree of a known project (e.g. an agent's
-   * ~/.t3/worktrees/<repo>/<name>): register that worktree's copy of the project
+   * ~/.worktrees/<repo>/<name>): register that worktree's copy of the project
    * as a variant that inherits its run settings, gets its own port and URL, and
    * stops when idle. Returns the variant's id, or null if `dir` isn't such a place.
    */
@@ -587,7 +587,7 @@ export class App extends EventEmitter<AppEvents> {
     return { ok: true };
   }
 
-  // ---- groups & profiles (§10) -------------------------------------------------
+  // ---- groups & profiles -------------------------------------------------
 
   groupMembers(group: string): string[] {
     return this.registry

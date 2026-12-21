@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Fixed
+- The npm package's `THIRD_PARTY_LICENSES.md` now also covers the dashboard's libraries (React, xterm.js, zustand).
+- The tray app now ships `THIRD_PARTY_LICENSES.md` (every Rust crate it's built from, with licence texts) and Ground Control's own `LICENSE`.
+
+### Removed
+- `migrate-devdock` and `migrate-pm2`, which moved installs of builds from before the first public release.
+
 ## [0.1.0] - 2026-12-20
 
 First public release.
@@ -60,5 +69,6 @@ First public release.
 **Security**
 - Core listens on `127.0.0.1` only and requires a bearer token for every API call. Foreign `Host` headers (DNS rebinding) and cross-origin mutating requests (CSRF) are rejected. Caddy refuses non-loopback clients. Custom commands and `env` changes need explicit confirmation. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Selucus/groundcontrol/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Selucus/groundcontrol/releases/tag/v0.1.0

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A tiny stand-in for groundcontrol-core's API (§11), for developing the tray without a real core.
+// A tiny stand-in for groundcontrol-core's API, for developing the tray without a real core.
 //
 //   node scripts/mock-core.mjs [--port 7788] [--token <hex>] [--crash-after 4] [--quiet]
 //

@@ -22,7 +22,7 @@ export interface ProjectView {
   /** The shell command Ground Control runs (after port flags and Node version wrapping). */
   command: string | null;
   customCommand: boolean;
-  /** For non-npm projects: where the run command was found ("Procfile", "scripts/run_site.sh", "attest serve"…). */
+  /** For non-npm projects: where the run command was found ("Procfile", "scripts/run_site.sh", "ledger serve"…). */
   detectedFrom: string | null;
 
   assignedPort: number | null;

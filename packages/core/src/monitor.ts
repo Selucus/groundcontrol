@@ -20,7 +20,7 @@ export interface MetricsEvents {
 }
 
 /**
- * Samples CPU and RSS over each running project's whole process tree (§9).
+ * Samples CPU and RSS over each running project's whole process tree.
  * The top process alone is often just the npm shell.
  */
 export class MetricsSampler extends EventEmitter<MetricsEvents> {
@@ -203,7 +203,7 @@ export interface ActivityEvents {
 
 /**
  * Tails Caddy's JSON access log and counts real requests per project in
- * 1-minute buckets (§9). HMR/websocket traffic doesn't count as activity.
+ * 1-minute buckets. HMR/websocket traffic doesn't count as activity.
  */
 export class ActivityTracker extends EventEmitter<ActivityEvents> {
   #offset = 0;
@@ -361,7 +361,7 @@ export interface IdleEvents {
   idle: [string];
 }
 
-/** Applies idle policies every 5 minutes (§9). */
+/** Applies idle policies every 5 minutes. */
 export class IdleManager extends EventEmitter<IdleEvents> {
   #notified = new Set<string>();
   #timer: NodeJS.Timeout | null = null;

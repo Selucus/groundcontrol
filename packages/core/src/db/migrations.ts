@@ -1,5 +1,5 @@
 /**
- * Ordered schema migrations (§4). Each entry upgrades from version i to i+1;
+ * Ordered schema migrations. Each entry upgrades from version i to i+1;
  * the current version is stored in PRAGMA user_version. Never edit an entry
  * that has shipped; append a new one.
  */
@@ -10,7 +10,7 @@ export const migrations: readonly string[] = [
     id              TEXT PRIMARY KEY,
     path            TEXT UNIQUE NOT NULL,
     name            TEXT NOT NULL,
-    parent_id       TEXT REFERENCES projects(id) ON DELETE SET NULL, -- monorepo root (§6)
+    parent_id       TEXT REFERENCES projects(id) ON DELETE SET NULL, -- monorepo root
     framework       TEXT,
     package_manager TEXT,
     scripts_json    TEXT,

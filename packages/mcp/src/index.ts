@@ -8,7 +8,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 /**
- * Ground Control MCP server (§14). A thin wrapper over the HTTP API. Agents may
+ * Ground Control MCP server. A thin wrapper over the HTTP API. Agents may
  * start, stop, restart and read, but never change commands, env or config.
  */
 

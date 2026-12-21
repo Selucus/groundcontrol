@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
 import { applyProjectPatch, ConfigStore, parseConfig } from "../src/index.js";
 
-// The example config from the design doc, §4.
+// A full example config exercising every section.
 const EXAMPLE = `version: 1
 
 settings:
@@ -43,7 +43,7 @@ projects:                            # overrides; discovered projects need no en
     command: "pnpm dev"              # full override instead of script
     readyPattern: "Server listening" # optional regex
     healthPath: /health              # optional HTTP readiness check
-    preserveHost: false              # see §8
+    preserveHost: false
     aliases: [backend]               # extra hostnames: backend.localhost
   old-thing:
     hidden: true
@@ -58,7 +58,7 @@ profiles:
 `;
 
 describe("parseConfig", () => {
-  it("accepts the design doc's example", () => {
+  it("accepts the full example config", () => {
     const r = parseConfig(EXAMPLE);
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
     expect(r.config.projects.blog?.port).toBe(4101);

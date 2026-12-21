@@ -141,7 +141,7 @@ const fresh = (): RunState => ({
 const READY_LINE_RE = /\bready in\b|\bready\b.*\d+\s*m?s|✓ ready|compiled successfully|listening (on|at)|server (is )?running|local:\s+https?:\/\//i;
 
 /**
- * The control plane for process lifecycles (§5, §7). The Supervisor owns the processes;
+ * The control plane for process lifecycles. The Supervisor owns the processes;
  * this tracks what each project is doing, detects ports and readiness, and
  * cleans up orphans.
  */
@@ -269,7 +269,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- reconcile ---------------------------------------------------------------
 
-  /** Adopt gc:* processes the supervisor is already running (§5 "Reconciliation on core startup"). */
+  /** Adopt gc:* processes the supervisor is already running on core startup. */
   async reconcile(): Promise<void> {
     const all = await this.supervisor.list();
     await this.#reconcileInstalls(all.filter((p) => p.name.startsWith(INSTALL_PREFIX)));
@@ -411,7 +411,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return this.registry.kvGet(`stoppedByUser:${id}`) !== null;
   }
 
-  /** Describe what would run, for the UI (§12 "resolved command"). */
+  /** Describe what would run (the "resolved command"), for the UI. */
   preview(p: ResolvedProject): { command: string | null; nodeVersion: string | null } {
     const s = this.peek(p.id);
     if (s?.command && s.status !== "stopped") return { command: s.command, nodeVersion: s.nodeVersion };
@@ -453,7 +453,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return r.ok && opts.waitUntilReady ? this.waitReady(id, (opts.timeoutSec ?? 90) * 1000) : r;
   }
 
-  /** Start (and wait for) every dependency of `id` (§10). */
+  /** Start (and wait for) every dependency of `id`. */
   async #startDeps(id: string, opts: StartOptions): Promise<StartOutcome> {
     const p = this.registry.resolved(id);
     if (!p || p.status === "missing" || !p.runnable || !p.dependsOn.length) return { ok: true };
@@ -517,7 +517,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       return { ok: false, error };
     }
 
-    // Port conflict check (§7): something that isn't this project holds the port.
+    // Port conflict check: something that isn't this project holds the port.
     const holder = listeners.find((l) => l.port === port && !s.knownPids.has(l.pid));
     if (holder) {
       const cwd = holder.pid ? await this.plat.processCwd(holder.pid) : null;
@@ -752,7 +752,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
         const upButErroring = !ok && s.readyLineSeen && s.lastProbeStatus !== null && Date.now() - t0 > 8000;
         if (ok || upButErroring) {
           if (s.generation !== gen || (s.status as string) === "stopping") return;
-          // Does the dev server accept the *.localhost Host header Caddy will send? (§8)
+          // Does the dev server accept the *.localhost Host header Caddy will send?
           const p = this.registry.resolved(id);
           if (p?.preserveHost && s.primaryPort) {
             const host = `${id}.${this.registry.config.current.settings.tld}`;
@@ -898,7 +898,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return null;
   }
 
-  /** Periodic check: supervisor status, port drift, laptop sleep/wake (§15). */
+  /** Periodic check: supervisor status, port drift, laptop sleep/wake. */
   async #tick(): Promise<void> {
     const now = Date.now();
     const woke = now - this.#lastTick > 60_000;
@@ -980,7 +980,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     // Anything left from the tree is ours: kill it (children that left the process group).
     await this.#killKnown(s);
 
-    // Make sure the ports are actually free (§5 "Stopping").
+    // Make sure the ports are actually free.
     const deadline = Date.now() + STOP_PORT_WAIT_MS;
     while (ports.size && Date.now() < deadline) {
       const held = (await this.portListeners(0)).filter((l) => ports.has(l.port));
@@ -1027,7 +1027,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
 
   // ---- install job -----------------------------------------------------------------
 
-  /** Run `<pm> install` as a one-off supervised job with streamed logs (§15). */
+  /** Run `<pm> install` as a one-off supervised job with streamed logs. */
   async install(id: string, source: EventSource = "core"): Promise<{ ok: boolean; error?: string }> {
     const p = this.registry.resolved(id);
     if (!p) return { ok: false, error: `unknown project "${id}"` };

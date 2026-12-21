@@ -92,7 +92,7 @@ In the dashboard, press **⌘K** for the command palette. Other shortcuts: `/` s
 
 ### Project names
 
-IDs (and so URLs) come from the package name when it's distinctive (`mixlab`). Generic names like `web`, `app` or `api` borrow the project folder: `applicant-insights/web` becomes `applicant-insights`, or `applicant-insights-web` when that folder holds several projects. Workspace packages get their monorepo's scope (`@groundcontrol/tray` becomes `groundcontrol-tray`). If a name is still wrong, rename it in the settings panel or with `gctl rename`.
+IDs (and so URLs) come from the package name when it's distinctive (`beatbox`). Generic names like `web`, `app` or `api` borrow the project folder: `job-board/web` becomes `job-board`, or `job-board-web` when that folder holds several projects. Workspace packages get their monorepo's scope (`@groundcontrol/tray` becomes `groundcontrol-tray`). If a name is still wrong, rename it in the settings panel or with `gctl rename`.
 
 ### Scan folders
 
@@ -120,7 +120,7 @@ If a project has a `.env.example` (or `.env.sample`, …) listing keys that no `
 
 ### Git worktrees
 
-When an agent (or you) runs `find_project_by_path` / `gctl start .` inside a git worktree of a project Ground Control knows (such as `~/.t3/worktrees/<repo>/<name>`), Ground Control registers that worktree as its own project, `<id>-<worktree>`. It inherits the parent's run settings (script, command, env, ready pattern…), gets its own port and URL, shows nested under the parent with a **worktree** chip, stops when idle, and is removed when the worktree is deleted.
+When an agent (or you) runs `find_project_by_path` / `gctl start .` inside a git worktree of a project Ground Control knows (such as `~/.worktrees/<repo>/<name>`), Ground Control registers that worktree as its own project, `<id>-<worktree>`. It inherits the parent's run settings (script, command, env, ready pattern…), gets its own port and URL, shows nested under the parent with a **worktree** chip, stops when idle, and is removed when the worktree is deleted.
 
 ## Configuration
 
@@ -267,4 +267,4 @@ scripts/sandbox.sh up          # an isolated Ground Control on :7790 with a fake
 scripts/sandbox.sh restart     # restart the sandbox core (its dev servers keep running) · down: remove it all
 ```
 
-Packages: `shared` (Zod schemas, API types, client) · `core` (daemon) · `web` (React dashboard) · `cli` · `mcp` · `tray` (Tauri). Fake dev servers for tests live in `fixtures/`. See `docs/STATUS.md` for what's done and known limitations.
+Packages: `shared` (Zod schemas, API types, client) · `core` (daemon) · `web` (React dashboard) · `cli` · `mcp` · `tray` (Tauri). Fake dev servers for tests live in `fixtures/`. See `docs/architecture.md` for how the pieces fit together and known limitations.

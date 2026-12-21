@@ -5,7 +5,6 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { SERVICE_LABEL, SERVICE_UNIT, connectInfo, privateInstance, resolvePaths, type GroundControlPaths } from "@groundcontrol/core/light";
 import { GroundControlClient, type HealthInfo } from "@groundcontrol/shared";
-import { devdockEraDetected } from "./migrate-devdock.js";
 import { bundled, stableNode } from "./system.js";
 import { c } from "./ui.js";
 
@@ -311,7 +310,7 @@ export function serviceStatus(paths: GroundControlPaths = resolvePaths()): Servi
 
 /**
  * Refuse to start a second core: one answering on the API port that this service
- * mode doesn't manage (a PM2-era core, or one started in another mode).
+ * mode doesn't manage (e.g. one started in another mode).
  */
 async function assertNoForeignCore(paths: GroundControlPaths): Promise<void> {
   const h = await health(1500);
@@ -319,17 +318,13 @@ async function assertNoForeignCore(paths: GroundControlPaths): Promise<void> {
   const st = serviceStatus(paths);
   if (st.pid === h.pid) return;
   throw new Error(
-    `another groundcontrol-core (pid ${h.pid}) is already answering on ${connectInfo().baseUrl}, outside the ${st.mode} service.` +
-      ` If it was started by PM2 (the earlier PM2-based Devdock), run \`gctl migrate-pm2\`; otherwise stop it first.`,
+    `another groundcontrol-core (pid ${h.pid}) is already answering on ${connectInfo().baseUrl}, outside the ${st.mode} service; stop it first.`,
   );
 }
 
 /** Install (if needed) and start core. Returns the healthy core's info, or null on timeout. */
 export async function coreStart(opts: { wait?: number } = {}): Promise<HealthInfo | null> {
   const paths = resolvePaths();
-  if (devdockEraDetected()) {
-    throw new Error("this machine still has a Devdock install (the earlier name); run `gctl migrate-devdock` to move it to Ground Control first.");
-  }
   await assertNoForeignCore(paths);
   const mode = serviceMode();
   if (mode === "launchd") {

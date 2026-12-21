@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Schema for ~/.config/groundcontrol/config.yaml (design doc §4).
+ * Schema for ~/.config/groundcontrol/config.yaml.
  *
  * Objects are strict so typos in a hand-edited file surface as errors instead
  * of being silently ignored. Paths are kept exactly as written (e.g. "~/projects");

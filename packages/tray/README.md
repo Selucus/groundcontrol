@@ -1,6 +1,6 @@
 # @groundcontrol/tray
 
-The Ground Control menu-bar app (design doc §13), built with Tauri v2. All the logic is in Rust
+The Ground Control menu-bar app, built with Tauri v2. All the logic is in Rust
 (`src-tauri/src`). It has no window. It talks to groundcontrol-core over HTTP and WebSocket using
 `reqwest` and `tokio-tungstenite`.
 
@@ -50,3 +50,6 @@ and profiles, applies the menu's actions, streams metrics, and crashes `worker` 
 see the red icon and the notifications.
 
 Unit tests for the menu model and config parsing: `cd packages/tray/src-tauri && cargo test`.
+Run `pnpm --filter @groundcontrol/tray run third-party-licenses` once first: it generates the
+gitignored `src-tauri/THIRD_PARTY_LICENSES.md` bundle resource, without which the build script fails
+(`dev` and `build` generate it themselves).

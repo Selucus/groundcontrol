@@ -1,6 +1,6 @@
 {
   "name": "@selucus/groundcontrol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run and manage all your local dev servers: stable ports, https://<project>.localhost URLs, a dashboard, CLI and MCP server.",
   "keywords": [
     "dev-server",

@@ -22,11 +22,11 @@ const app = { "package.json": JSON.stringify({ scripts: { dev: "vite" } }) };
 describe("suggestScanRoots", () => {
   it("finds a nested folder of projects that isn't scanned", async () => {
     mk("code/a", app);
-    mk("Documents/Uni/Coding/garmin", app);
-    mk("Documents/Uni/Coding/qb", { ".git/": "" });
-    mk("Documents/Uni/Coding/py", { "pyproject.toml": "" });
+    mk("Documents/archive/side/fit-tracker", app);
+    mk("Documents/archive/side/notes", { ".git/": "" });
+    mk("Documents/archive/side/py", { "pyproject.toml": "" });
     const s = await suggestScanRoots(["~/code"], { home });
-    expect(s.map((x) => x.path)).toEqual([path.join(home, "Documents/Uni/Coding")]);
+    expect(s.map((x) => x.path)).toEqual([path.join(home, "Documents/archive/side")]);
     expect(s[0]!.projects).toBe(3);
   });
 

@@ -33,7 +33,7 @@ export interface ClientOptions {
 
 export type ProjectPatchInput = { [K in keyof ProjectOverride]?: ProjectOverride[K] | null };
 
-/** Typed client for the core HTTP API (§11). Used by the CLI, MCP server, web UI and tray. */
+/** Typed client for the core HTTP API. Used by the CLI, MCP server, web UI and tray. */
 export class GroundControlClient {
   readonly baseUrl: string;
   readonly #token: string;
@@ -87,7 +87,7 @@ export class GroundControlClient {
   restart = (id: string, opts: { waitUntilReady?: boolean; timeoutSec?: number } = {}) =>
     this.request<StartResult>("POST", `/projects/${enc(id)}/restart`, opts, ((opts.timeoutSec ?? 90) + 30) * 1000);
   install = (id: string) => this.request<{ ok: true }>("POST", `/projects/${enc(id)}/install`, {});
-  /** Setting `command` needs `confirmCommand: true` after the user confirmed it in a dialog (§15). */
+  /** Setting `command` needs `confirmCommand: true` after the user confirmed it in a dialog. */
   update = (id: string, patch: ProjectPatchInput, opts: { confirmCommand?: boolean } = {}) =>
     this.request<ProjectView>("PATCH", `/projects/${enc(id)}${opts.confirmCommand ? "?confirm=command" : ""}`, patch);
   /** Change a project's ID (and so its URL). The project must be stopped. */

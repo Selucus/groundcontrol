@@ -8,7 +8,6 @@ import {
   connectInfo,
   ensureToken,
   expandHome,
-  legacyPaths,
   packageVersion,
   parseConfig,
   privateInstance,
@@ -19,8 +18,6 @@ import {
 import { GroundControlClient, type HealthInfo } from "@groundcontrol/shared";
 import { caddyVersion, downloadCaddy, findCaddy } from "./caddy.js";
 import { formatCheck, proxyCheck } from "./doctor.js";
-import { migratePm2, pm2EraDetected, pm2Home } from "./migrate.js";
-import { devdockEraDetected, migrateDevdock } from "./migrate-devdock.js";
 import { ask as prompt, confirm, interactive, multiSelect, spin } from "./prompt.js";
 import { coreStart, health as probeHealth, serviceStatus } from "./service.js";
 import { bundled, openUrl, which } from "./system.js";
@@ -29,7 +26,6 @@ import { c } from "./ui.js";
 const ok = (s: string) => console.log(`${c.green("✓")} ${s}`);
 const warn = (s: string) => console.log(`${c.yellow("!")} ${s}`);
 const bad = (s: string) => console.log(`${c.red("✗")} ${s}`);
-const step = (s: string) => console.log(`\n${c.bold(s)}`);
 
 export function configTemplate(roots: string[]): string {
   const home = os.homedir();
@@ -113,18 +109,6 @@ export async function setup(opts: SetupOptions): Promise<void> {
   // 2. Commands on PATH (source checkouts only; npm/Homebrew link them themselves)
   linkBins();
 
-  if (devdockEraDetected()) {
-    step("Devdock install found");
-    console.log(`This machine has an install from when Ground Control was called Devdock (${legacyPaths().configDir}).`);
-    if (await ask("Move it to Ground Control now? (keeps projects, ports, settings, history and the trusted HTTPS certificate)", true)) {
-      if (pm2EraDetected()) await migratePm2({ startCore: true });
-      else await migrateDevdock();
-    } else {
-      bad(`skipped: the Devdock core still holds the API port ${c.dim("→")} ${c.cyan("gctl migrate-devdock")}`);
-      return;
-    }
-  }
-
   // 3. Scan folders + config
   fs.mkdirSync(paths.configDir, { recursive: true, mode: 0o700 });
   if (fs.existsSync(paths.configFile)) {
@@ -156,14 +140,6 @@ export async function setup(opts: SetupOptions): Promise<void> {
   ensureToken(paths.tokenFile);
 
   // 4. Background service
-  if (pm2EraDetected()) {
-    console.log(`An earlier build (then called Devdock) runs under PM2 (${pm2Home()}). Ground Control supervises its own processes.`);
-    if (await ask("Move it out of PM2 now? (other PM2 processes are left alone)", true)) await migratePm2();
-    else {
-      bad(`skipped: the PM2-era core still holds the API port ${c.dim("→")} ${c.cyan("gctl migrate-pm2")}`);
-      return;
-    }
-  }
   if (opts.service === false) process.env.GROUNDCONTROL_SERVICE = "pidfile";
   let health: HealthInfo | null;
   try {
@@ -323,15 +299,9 @@ function readTail(file: string, n: number): string[] {
   }
 }
 
-/** The checkout this CLI runs from (links into it are ours to replace or remove). */
-function repoRoot(): string {
-  return bundled().root;
-}
-
 /**
  * Symlink `groundcontrol`, its short alias `gctl` and `groundcontrol-mcp` into a writable
- * directory on PATH, and remove the Devdock-era `devdock`/`devdock-mcp` links when they
- * point into this checkout.
+ * directory on PATH.
  */
 export function linkBins(): void {
   const { mcp, cli, packaged } = bundled();
@@ -375,29 +345,6 @@ export function linkBins(): void {
     }
   }
   if (linked.length) ok(`Commands ${linked.join(", ")} ${c.dim(`in ${target}`)}`);
-  removeLegacyLinks([...new Set([target, ...candidates.filter((d) => pathDirs.includes(d))])]);
-}
-
-/** Remove `devdock`/`devdock-mcp` symlinks that point into this checkout (left by the Devdock-era setup). */
-export function removeLegacyLinks(dirs: string[], root: string = repoRoot()): string[] {
-  const removed: string[] = [];
-  for (const dir of dirs) {
-    for (const name of ["devdock", "devdock-mcp"]) {
-      const link = path.join(dir, name);
-      const st = fs.lstatSync(link, { throwIfNoEntry: false });
-      if (!st?.isSymbolicLink()) continue;
-      const dest = path.resolve(dir, fs.readlinkSync(link));
-      if (dest !== root && !dest.startsWith(`${root}${path.sep}`)) continue;
-      try {
-        fs.unlinkSync(link);
-        removed.push(link);
-        ok(`removed the old ${name} link (${link})`);
-      } catch (err) {
-        warn(`could not remove ${link}: ${(err as Error).message}`);
-      }
-    }
-  }
-  return removed;
 }
 
 export async function trust(): Promise<void> {

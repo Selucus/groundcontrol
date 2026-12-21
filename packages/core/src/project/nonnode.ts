@@ -105,7 +105,7 @@ function pyFiles(dir: string, limit = 400): string[] {
   return out;
 }
 
-/** "src/contributor_site/app.py" → "contributor_site.app" */
+/** "src/docs_site/app.py" → "docs_site.app" */
 function moduleOf(dir: string, file: string): string {
   let rel = path.relative(dir, file).replace(/\.py$/, "");
   if (rel.startsWith(`src${path.sep}`)) rel = rel.slice(4);

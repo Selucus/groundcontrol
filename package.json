@@ -1,6 +1,6 @@
 {
   "name": "groundcontrol-monorepo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Monorepo for the groundcontrol npm package (packages/groundcontrol). Not published.",
   "private": true,
   "license": "MIT",

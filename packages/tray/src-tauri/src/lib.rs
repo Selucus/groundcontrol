@@ -1,6 +1,6 @@
-//! Ground Control menu-bar tray (design doc §13).
+//! Ground Control menu-bar tray.
 //!
-//! A thin client: all state comes from core over HTTP + WebSocket (§11). Everything runs in
+//! A thin client: all state comes from core over HTTP + WebSocket. Everything runs in
 //! Rust so the tray works with no webview window. Debug logging: GROUNDCONTROL_TRAY_DEBUG=1.
 
 mod config;

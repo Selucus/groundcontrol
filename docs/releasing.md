@@ -18,7 +18,7 @@ packages/groundcontrol/
   dist/mcp.js               groundcontrol-mcp
   dist/chunks/*.js          code shared by the three entry points
   dist/web/                 the dashboard, served by core
-  dist/THIRD_PARTY_LICENSES.md   licences of everything bundled (generated)
+  dist/THIRD_PARTY_LICENSES.md   licences of everything bundled, dashboard included (generated)
   README.md LICENSE CHANGELOG.md  copied from the repo root by build.mjs (gitignored)
 ```
 
@@ -28,6 +28,8 @@ Notes:
 - **Paths:** `bundled()` in `packages/cli/src/system.ts` finds the entry points: siblings in `dist/` when installed from the package, or each workspace package's `dist/` in a checkout. Core serves the dashboard from `dist/web` (`webDir()` in `packages/core/src/api.ts`). Under Homebrew, `bundled()` prefers `<prefix>/opt/groundcontrol/…` over the versioned `Cellar/…` keg, so the LaunchAgent keeps working after `brew upgrade`.
 - **Bins:** npm, pnpm and Homebrew link the bins. In an installed package, `gctl setup` doesn't create symlinks of its own. It only does that in a checkout.
 - **Version:** read at runtime from the nearest `package.json`, so `packages/groundcontrol/package.json` sets the version users see.
+- **Licences:** `dist/THIRD_PARTY_LICENSES.md` lists every package rolldown bundled plus the dashboard's production dependencies (`packages/web` `dependencies`, transitively), each with its LICENSE/NOTICE text.
+- **Tray app licences:** `packages/tray/scripts/third-party-licenses.mjs` (`pnpm --filter @groundcontrol/tray run third-party-licenses`) writes `packages/tray/src-tauri/THIRD_PARTY_LICENSES.md` from `cargo metadata`: every crate compiled into the macOS app, with its licence files, and a source-code pointer for the MPL-2.0 ones. It's gitignored and bundled into the `.app` as a resource with the repo's `LICENSE`. The tray's `dev`/`build` scripts and the CI and release workflows generate it first; `cargo check` and `tauri build` fail if it's missing.
 - **Not minified:** this keeps stack traces readable. The tarball is about 0.7 MB.
 
 Try it locally:
@@ -61,7 +63,7 @@ For a full end-to-end check without touching your own install, install the tarba
    ```sh
    pnpm install && pnpm -s build && pnpm -s vitest run
    pnpm release:pack && packaging/smoke.sh out/selucus-groundcontrol-0.2.0.tgz
-   (cd packages/tray/src-tauri && cargo check --locked)
+   node packages/tray/scripts/third-party-licenses.mjs && (cd packages/tray/src-tauri && cargo check --locked)
    ```
 5. **Commit and tag:**
    ```sh

@@ -15,7 +15,7 @@ export interface ConfigStoreEvents {
 
 /**
  * Owns config.yaml: loads it, keeps the last good config when the file becomes
- * invalid (§4), watches it for edits, and writes project overrides back.
+ * invalid, watches it for edits, and writes project overrides back.
  */
 export class ConfigStore extends EventEmitter<ConfigStoreEvents> {
   #current: Config = ConfigSchema.parse({});

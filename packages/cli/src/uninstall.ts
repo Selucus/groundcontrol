@@ -14,7 +14,7 @@ import { c } from "./ui.js";
  * state. Never touches project folders.
  */
 
-export const LINK_NAMES = ["groundcontrol", "gctl", "groundcontrol-mcp", "devdock", "devdock-mcp"];
+export const LINK_NAMES = ["groundcontrol", "gctl", "groundcontrol-mcp"];
 
 export interface UninstallPlan {
   /** Symlinks into this install to delete. */
