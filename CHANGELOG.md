@@ -48,7 +48,6 @@ First public release.
 **CLI** (`groundcontrol`, short alias `gctl`)
 - `ls`, `here`, `start`/`stop`/`restart` (several at once, `--wait`), `check`, `logs` (`-f`, `--errors`, `--grep`, `--until`), `open`, `url`, `info`, `term`, `cd`, `enable`/`hide`/`unhide`, `add`, `rm`, `set`, `rename`, `folder`, `install`, `scan`, `roots`, `up`/`down`, `profiles`, `ports`, `kill`, `events`.
 - `setup` (first-run wizard), `doctor` (health check), `trust`, `core start|stop|restart|logs`, `dashboard`, `mcp-config`.
-- `migrate-devdock` moves a pre-release install from when the project was called Devdock (folders, login service, running projects, trusted HTTPS CA); `migrate-pm2` moves the older PM2-based pre-release out of PM2.
 - `--json` output on most commands. Exit codes: 0 ok, 1 failed, 2 usage error.
 
 **AI agents** (`groundcontrol-mcp`)

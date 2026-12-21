@@ -39,7 +39,7 @@ gctl start blog      # start one; it keeps its port and https://blog.localhost
 gctl mcp-config      # connect Claude Code or another AI agent
 ```
 
-Flags: `--yes` (accept defaults, no prompts), `--roots ~/code,~/work`, `--no-trust`, `--no-open`, `--no-service` (run core as a plain background process, not at login). Already ran an older Devdock install? Setup offers to migrate it (see [Upgrading from Devdock](#upgrading-from-devdock)).
+Flags: `--yes` (accept defaults, no prompts), `--roots ~/code,~/work`, `--no-trust`, `--no-open`, `--no-service` (run core as a plain background process, not at login).
 
 `gctl doctor` checks everything and prints the fix for each problem (`--json` for scripts; exit code 1 when something is broken). `gctl uninstall` stops everything and removes the service (`--purge` also deletes settings, history and the certificate); it never touches your project folders.
 
@@ -237,34 +237,6 @@ gctl core uninstall  # remove the login service (dev servers keep running)
 
 On macOS the LaunchAgent restarts core if it crashes and starts it at login; `gctl core stop` keeps it stopped until the next `start` or login. On Linux the systemd user unit does the same (`Restart=on-failure`, `KillMode=process` so dev servers aren't killed with core). Where neither is available, or when `GROUNDCONTROL_STATE_DIR`/`GROUNDCONTROL_CONFIG_DIR` point at a private instance, core runs as a background process tracked by `~/.local/state/groundcontrol/core.pid` and doesn't start at login. `GROUNDCONTROL_SERVICE=launchd|systemd|pidfile` forces a mode.
 
-### Upgrading from Devdock
-
-Ground Control used to be called Devdock. An install from then (`~/.config/devdock`, `~/.local/state/devdock`, the `dev.devdock.core` LaunchAgent or `devdock-core.service`) is moved over with one command (`groundcontrol setup` offers it too, and `gctl doctor` flags it):
-
-```sh
-pnpm install && pnpm build
-node packages/cli/dist/index.js migrate-devdock
-```
-
-It notes which projects are running, stops the old core (removing its login service), its Caddy and its dev servers, moves `~/.config/devdock` → `~/.config/groundcontrol` and `~/.local/state/devdock` → `~/.local/state/groundcontrol` (it stops without changing anything if both old and new folders hold data), clears the old process table, links `groundcontrol`/`gctl`/`groundcontrol-mcp` (removing the old `devdock` links into this checkout), starts the new service and restarts the projects that were running. Project ids, ports, folders, settings, notes and history are kept, and Caddy's local CA moves with the config, so the certificate you already trusted keeps working.
-
-Afterwards:
-
-- The dashboard is at **https://groundcontrol.localhost**.
-- Dev servers get `GROUNDCONTROL_URL`, `GROUNDCONTROL_DIRECT_URL`, `GROUNDCONTROL_<DEP>_URL`/`_PORT` and `GROUNDCONTROL_PROJECT` instead of the `DEVDOCK_*` names.
-- Point agents at the new MCP server: `claude mcp remove devdock && claude mcp add groundcontrol -- groundcontrol-mcp`.
-- Rebuild the tray app; the old `Devdock.app` can be deleted.
-
-### Upgrading from the PM2 version
-
-Pre-release builds (then called Devdock) ran core, Caddy and dev servers in your default PM2 (`~/.pm2`). Run this once (`groundcontrol setup` offers it too):
-
-```sh
-gctl migrate-pm2
-```
-
-It uses `pm2` from your `PATH` (or `npx --yes pm2`), notes which `dd:*` servers are running, deletes only Devdock's PM2 entries (`devdock-core`, `devdock-caddy`, `dd:*`, `ddjob:*`), removes `pm2-logrotate` only if nothing else uses PM2, runs `pm2 save`, then moves the Devdock folders as above, starts the new core service and restarts the servers that were running. Your other PM2 processes are left alone. If PM2 isn't running, it edits PM2's saved list instead (backup: `dump.pm2.devdock-backup`). If you only installed `pm2 startup` for Devdock, remove it with `pm2 unstartup`.
-
 ### Troubleshooting
 
 Start with **`gctl doctor`**: every ✗ or ! line ends with the command that fixes it.
@@ -279,7 +251,7 @@ Start with **`gctl doctor`**: every ✗ or ! line ends with the command that fix
 | Core is not running | `gctl core start`; if it won't stay up, `gctl core logs`. |
 
 - **A project won't start:** `gctl logs <id> --errors` shows what went wrong, `gctl check <id>` whether it answers.
-- **Core won't start:** `gctl core logs` (and `~/.local/state/groundcontrol/logs/core.out.log` for crash output). "another groundcontrol-core is already answering" means an old core still holds the API port: a Devdock one (`gctl migrate-devdock`) or a PM2 one (`gctl migrate-pm2`).
+- **Core won't start:** `gctl core logs` (and `~/.local/state/groundcontrol/logs/core.out.log` for crash output). "another groundcontrol-core is already answering" means another core already holds the API port: run `gctl core stop`, or set a different `apiPort`.
 - **A dev server is still running after you stopped core:** that's by design. `gctl core stop --all` stops everything Ground Control started.
 - **macOS:** `launchctl print gui/$(id -u)/dev.groundcontrol.core` shows the LaunchAgent's state. **Linux:** `systemctl --user status groundcontrol`.
 
