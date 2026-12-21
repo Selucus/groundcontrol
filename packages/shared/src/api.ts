@@ -62,7 +62,10 @@ export interface ProjectView {
   readyAt: number | null;
   restarts: number;
   nodeVersion: string | null;
+  /** Something must be installed first: dependencies, or the Node version in `missingNode`. */
   needsInstall: boolean;
+  /** The Node version the project asks for (.nvmrc…) that its version manager doesn't have installed. */
+  missingNode: string | null;
 
   cpu: number | null;
   /** RSS in bytes summed over the process tree. */

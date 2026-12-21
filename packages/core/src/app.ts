@@ -308,6 +308,8 @@ export class App extends EventEmitter<AppEvents> {
     const sample = s && status !== "stopped" && status !== "crashed" ? this.metrics.latest(id) : null;
     const enabled = row.status === "enabled";
     const preview = this.runtime.preview(p);
+    const missingNode = row.status !== "missing" ? (this.runtime.missingNode(p)?.version ?? null) : null;
+    const needsInstall = row.status !== "missing" && (missingNode !== null || projectNeedsInstall(p));
     const proxyOk = this.proxy.status.ok;
     const primary = s?.primaryPort ?? null;
     return {
@@ -356,7 +358,8 @@ export class App extends EventEmitter<AppEvents> {
       readyAt: s?.readyAt ?? null,
       restarts: s?.restarts ?? 0,
       nodeVersion: preview.nodeVersion,
-      needsInstall: row.status !== "missing" && projectNeedsInstall(p),
+      needsInstall,
+      missingNode,
       cpu: sample?.cpu ?? null,
       mem: sample?.mem ?? null,
       memWarning: this.metrics.memWarning(id),
@@ -372,7 +375,7 @@ export class App extends EventEmitter<AppEvents> {
       installing: s?.installing ?? false,
       stoppedByUser: status === "stopped" && this.runtime.stoppedByUser(id),
       httpStatus: status === "stopped" || status === "crashed" ? null : (s?.lastProbeStatus ?? null),
-      problem: problemLabel(p.override.preserveHost === true,status, s, row.status, p.runnable && row.status !== "missing" && projectNeedsInstall(p)),
+      problem: problemLabel(p.override.preserveHost === true,status, s, row.status, p.runnable && needsInstall, missingNode),
     };
   }
 
@@ -710,6 +713,7 @@ function problemLabel(
   s: RunState | undefined,
   registryStatus: string,
   needsInstall: boolean,
+  missingNode: string | null,
 ): string | null {
   if (registryStatus === "missing") return "folder missing";
   if (s?.installing) return "installing…";
@@ -719,6 +723,7 @@ function problemLabel(
   if ((status === "starting" || status === "running") && s?.lastProbeStatus && s.lastProbeStatus >= 500) return `HTTP ${s.lastProbeStatus}`;
   if (status === "restarting") return s?.lastExitCode !== null && s?.lastExitCode !== undefined ? `exited (${s.lastExitCode})` : "restarting";
   if (s?.hostBlocked && hostBlockMatters) return "host blocked";
+  if (status === "stopped" && missingNode) return `needs Node ${missingNode}`;
   if (status === "stopped" && needsInstall) return "needs install";
   if (status === "stopped" && s?.error) return "failed to start";
   return null;

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- If a project asks for a Node version (`.nvmrc`, `.node-version`) that nvm or fnm hasn't installed, Ground Control shows "needs Node 22" instead of retrying a start that can't work. The Install button, `gctl install` and `gctl start --install` install that version first, then any missing dependencies.
+- A clear message when a project crashes because macOS couldn't run files iCloud had offloaded ("Resource deadlock avoided"). This happens to projects in ~/Documents or ~/Desktop when Optimize Mac Storage is on.
+
 ## [0.1.2] - 2026-12-21
 
 ### Added

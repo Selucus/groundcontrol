@@ -87,8 +87,8 @@ export function RowActions({ p, status, selected }: { p: ProjectView; status: Ru
           <IconStop size={12} />
         </PrimaryAction>
       ) : needsInstall ? (
-        <Button size="sm" disabled={installing} onClick={() => void installDeps(p)} title={`node_modules is missing. Runs ${p.packageManager} install.`} className="ml-0.5">
-          <IconDownload size={11} /> {installing ? "Installing" : "Install deps"}
+        <Button size="sm" disabled={installing} onClick={() => void installDeps(p)} title={p.missingNode ? `Node ${p.missingNode} isn't installed. Installs it with your version manager.` : `node_modules is missing. Runs ${p.packageManager} install.`} className="ml-0.5">
+          <IconDownload size={11} /> {installing ? "Installing" : p.missingNode ? `Install Node ${p.missingNode}` : "Install deps"}
         </Button>
       ) : (
         <PrimaryAction label="Start" reveal={selected} disabled={busy} onClick={() => void startProject(p.id)} tone="ok">

@@ -10,12 +10,23 @@ import {
   type StopReason,
 } from "@groundcontrol/shared";
 import type { Logger } from "pino";
-import { cleanEnv, defaultNodeVersion, detectTools } from "./env.js";
+import { cleanEnv, defaultNodeVersion, detectTools, installedNodeVersions } from "./env.js";
 import type { LogService } from "./logs.js";
 import type { Platform, Listener } from "./platform/index.js";
 import type { Supervisor, SupervisedProc } from "./supervisor.js";
 import { kill, processTree, sameProcess, sleep, snapshot } from "./proc.js";
-import { buildCommand, portFromLogLine, shq, stripAnsi, wrapNodeVersion, type ToolAvailability } from "./project/command.js";
+import {
+  buildCommand,
+  nodeInstallCommand,
+  nodeVersionInstalled,
+  pickManager,
+  portFromLogLine,
+  shq,
+  stripAnsi,
+  wrapNodeVersion,
+  type ToolAvailability,
+  type VersionManager,
+} from "./project/command.js";
 import { nodeVersionRequest, projectNeedsInstall } from "./project/detect.js";
 import type { Registry, ResolvedProject } from "./registry.js";
 
@@ -62,6 +73,8 @@ export interface RunState {
   recentExits: number[];
   /** Unexpected exits in this run before it was ever ready. */
   exitsBeforeReady: number;
+  /** macOS refused to run a file iCloud had offloaded ("Resource deadlock avoided"). */
+  icloudOffloaded: boolean;
   /** Re-adopted after a core restart: its readiness isn't a new "ready". */
   adopted: boolean;
 }
@@ -101,6 +114,8 @@ export const MAX_RESTARTS = 5;
 const CRASH_WINDOW_MS = 5 * 60_000;
 const INSTALL_PREFIX = "gcjob:install:";
 const STOP_PORT_WAIT_MS = 6_000;
+/** EDEADLK: what exec of an iCloud "Optimize Mac Storage" placeholder file fails with. */
+const ICLOUD_OFFLOADED_RE = /Resource deadlock avoided/;
 const HOST_BLOCKED_RE =
   /blocked request|invalid host header|forbidden host|disallowed host|host .* is not allowed|allowedHosts|allowedDevOrigins|ALLOWED_HOSTS/i;
 
@@ -135,6 +150,7 @@ const fresh = (): RunState => ({
   attemptAt: null,
   recentExits: [],
   exitsBeforeReady: 0,
+  icloudOffloaded: false,
   adopted: false,
 });
 
@@ -393,6 +409,24 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     return { command: wrapped.command, nodeVersion };
   }
 
+  /** The Node version a project asks for when its version manager doesn't have it installed. */
+  missingNode(p: ResolvedProject): { version: string; source: string; manager: VersionManager; install: string } | null {
+    if (!["npm", "pnpm", "yarn", "bun"].includes(p.packageManager)) return null;
+    const req = nodeVersionRequest(p.path, p.rootPath);
+    if (!req) return null;
+    const manager = pickManager(this.registry.config.current.settings.nodeVersionManager, this.#tools);
+    const install = nodeInstallCommand(req.version, manager, this.#tools);
+    if (!install) return null;
+    const installed = installedNodeVersions(manager, this.#tools);
+    if (!installed || nodeVersionInstalled(req.version, installed) !== false) return null;
+    return { ...req, manager, install };
+  }
+
+  /** Something must be installed before the project can start: its Node version or its dependencies. */
+  needsInstall(p: ResolvedProject): boolean {
+    return this.missingNode(p) !== null || projectNeedsInstall(p);
+  }
+
   #fingerprint(p: ResolvedProject, port: number): string {
     const { command } = this.#commandFor(p, port);
     return JSON.stringify({ command, port, env: p.env, cwd: p.path, mem: p.override.memoryRestartMB ?? null });
@@ -535,8 +569,11 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       return { ok: false, error, conflict };
     }
 
-    if (projectNeedsInstall(p)) {
-      const error = "node_modules is missing. Install dependencies first.";
+    const node = this.missingNode(p);
+    if (node || projectNeedsInstall(p)) {
+      const error = node
+        ? `Node ${node.version} (from ${node.source}) isn't installed in ${node.manager}. Install it first.`
+        : "node_modules is missing. Install dependencies first.";
       this.#set(id, { error });
       return { ok: false, error };
     }
@@ -676,6 +713,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       const plain = readyRe || !s.readyLineSeen ? stripAnsi(line) : "";
       if (readyRe && !s.readyMatched && readyRe.test(plain)) s.readyMatched = true;
       if (!s.readyLineSeen && READY_LINE_RE.test(plain)) s.readyLineSeen = true;
+      if (!s.icloudOffloaded && process.platform === "darwin" && ICLOUD_OFFLOADED_RE.test(line)) s.icloudOffloaded = true;
       if (!s.hostBlocked && HOST_BLOCKED_RE.test(line)) {
         s.hostBlocked = true;
         this.emit("update", id);
@@ -866,6 +904,10 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     if (diag) {
       error = diag.error;
       if (diag.conflict) s.conflict = diag.conflict;
+    } else if (s.icloudOffloaded) {
+      error =
+        "macOS couldn't run files iCloud has offloaded to save space (\"Resource deadlock avoided\"). " +
+        "Move the project out of ~/Documents or ~/Desktop, or turn off Optimize Mac Storage in iCloud Drive settings.";
     }
     // Record the crash in one synchronous block so observers never see "crashed" without its event.
     if (s.runId) this.registry.endRun(s.runId, "crash", exitCode);
@@ -1039,13 +1081,19 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     if (p.packageManager === "none" || p.packageManager === "pip") return { ok: false, error: `don't know how to install dependencies for ${id}` };
     const req = nodeVersionRequest(p.path, p.rootPath);
     const wrapped = wrapNodeVersion(command, req?.version ?? null, this.registry.config.current.settings.nodeVersionManager, this.#tools);
-    this.logs.note(id, `installing dependencies in ${tildify(cwd)}: ${command}`);
+    // A missing Node version goes first; dependencies follow if they're missing too.
+    const node = this.missingNode(p);
+    const deps = !node || projectNeedsInstall(p);
+    const script = node ? (deps ? `${node.install} && ${wrapped.command}` : node.install) : wrapped.command;
+    const shown = node ? `${node.manager} install ${node.version}${deps ? ` && ${command}` : ""}` : command;
+    const what = node ? (deps ? `Node ${node.version} and dependencies` : `Node ${node.version}`) : "dependencies";
+    this.logs.note(id, `installing ${what} in ${tildify(cwd)}: ${shown}`);
     await this.supervisor.delete(`${INSTALL_PREFIX}${id}`);
     await this.supervisor.start({
       name: `${INSTALL_PREFIX}${id}`,
       cwd,
       script: this.shell,
-      args: ["-c", wrapped.command],
+      args: ["-c", script],
       env: { ...cleanEnv(process.env), PATH: this.#userPath, FORCE_COLOR: "1", CI: "1" },
       autorestart: false,
       killTimeoutMs: 3000,
@@ -1053,9 +1101,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       err: files.err,
       combined: files.combined,
     });
-    this.#set(id, { installing: true, error: "Installing dependencies…" });
+    this.#set(id, { installing: true, error: `Installing ${what}…` });
     this.#installStarted.set(id, Date.now());
-    this.registry.addEvent("install", id, { command }, source);
+    this.registry.addEvent("install", id, { command: shown }, source);
     return { ok: true };
   }
 
@@ -1064,7 +1112,7 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
     const id = name.slice(INSTALL_PREFIX.length);
     await this.supervisor.delete(name).catch(() => undefined);
     const ok = exitCode === 0;
-    this.logs.note(id, ok ? "dependencies installed" : `install failed (exit code ${exitCode})`);
+    this.logs.note(id, ok ? "install finished" : `install failed (exit code ${exitCode})`);
     this.#set(id, { installing: false, error: ok ? null : `install failed (exit code ${exitCode})` });
     const durationMs = Date.now() - (this.#installStarted.get(id) ?? Date.now());
     this.#installStarted.delete(id);

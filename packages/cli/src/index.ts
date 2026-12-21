@@ -871,7 +871,7 @@ program
 async function installAndWait(cl: GroundControlClient, id: string, quiet = false): Promise<void> {
   const t0 = Date.now();
   await cl.install(id);
-  if (!quiet) console.log(c.dim(`installing dependencies for ${id}…`));
+  if (!quiet) console.log(c.dim(`installing for ${id}…`));
   let cursor = t0;
   for (;;) {
     await new Promise((r) => setTimeout(r, 700));
@@ -886,7 +886,7 @@ async function installAndWait(cl: GroundControlClient, id: string, quiet = false
     const fin = events.find((e) => e.type === "install_done" || e.type === "install_failed");
     if (fin) {
       if (fin.type === "install_failed") throw new Error(`install failed (exit code ${String(fin.payload?.exitCode ?? "?")})`);
-      if (!quiet) console.log(`${c.green("✓")} dependencies installed`);
+      if (!quiet) console.log(`${c.green("✓")} installed`);
       return;
     }
   }

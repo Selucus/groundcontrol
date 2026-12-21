@@ -3,7 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildCaddyConfig } from "../src/proxy.js";
-import { buildCommand, portFlags, portFromLogLine, shq, stripAnsi, wrapNodeVersion } from "../src/project/command.js";
+import {
+  buildCommand,
+  nodeInstallCommand,
+  nodeVersionInstalled,
+  pickManager,
+  portFlags,
+  portFromLogLine,
+  shq,
+  stripAnsi,
+  wrapNodeVersion,
+} from "../src/project/command.js";
 import {
   chooseScript,
   detectFramework,
@@ -14,7 +24,7 @@ import {
   uniqueId,
 } from "../src/project/detect.js";
 import { parseLsof, parseSs } from "../src/platform/index.js";
-import { cleanEnv } from "../src/env.js";
+import { cleanEnv, installedNodeVersions } from "../src/env.js";
 
 describe("lsof parser (macOS)", () => {
   it("parses pids, commands and IPv4/IPv6/wildcard addresses", () => {
@@ -148,6 +158,41 @@ describe("command building", () => {
     );
     expect(wrapNodeVersion("npm run dev", null, "auto", { ...none, fnm: true }).command).toBe("npm run dev");
     expect(wrapNodeVersion("npm run dev", "20", "none", { ...none, fnm: true }).command).toBe("npm run dev");
+  });
+
+  it("picks a version manager and knows how it installs Node", () => {
+    const none = { fnm: false, volta: false, nvm: null };
+    const nvm = { ...none, nvm: "/h/.nvm/nvm.sh" };
+    expect(pickManager("auto", { ...nvm, fnm: true })).toBe("fnm");
+    expect(pickManager("auto", { ...nvm, volta: true })).toBe("volta");
+    expect(pickManager("auto", nvm)).toBe("nvm");
+    expect(pickManager("nvm", none)).toBe("none");
+    expect(pickManager("none", nvm)).toBe("none");
+    expect(nodeInstallCommand("22", "nvm", nvm)).toBe(". /h/.nvm/nvm.sh >/dev/null && nvm install 22");
+    expect(nodeInstallCommand("22", "fnm", none)).toBe("fnm install 22");
+    expect(nodeInstallCommand("22", "volta", none)).toBeNull();
+  });
+
+  it("matches requested Node versions against installed ones", () => {
+    const installed = ["v20.18.0", "v22.11.0"];
+    expect(nodeVersionInstalled("22", installed)).toBe(true);
+    expect(nodeVersionInstalled("v22.11", installed)).toBe(true);
+    expect(nodeVersionInstalled("22.11.0", installed)).toBe(true);
+    expect(nodeVersionInstalled("2", installed)).toBe(false);
+    expect(nodeVersionInstalled("24", installed)).toBe(false);
+    expect(nodeVersionInstalled("22.12", installed)).toBe(false);
+    expect(nodeVersionInstalled("lts/*", installed)).toBeNull();
+    expect(nodeVersionInstalled(">=20", installed)).toBeNull();
+  });
+
+  it("lists versions nvm has installed", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gc-nvm-"));
+    fs.mkdirSync(path.join(dir, "versions/node/v20.18.0"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "nvm.sh"), "");
+    const tools = { fnm: false, volta: false, nvm: path.join(dir, "nvm.sh") };
+    expect(installedNodeVersions("nvm", tools)).toEqual(["v20.18.0"]);
+    expect(installedNodeVersions("volta", tools)).toBeNull();
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it("finds ports printed in logs", () => {

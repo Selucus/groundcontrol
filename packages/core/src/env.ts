@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { ToolAvailability } from "./project/command.js";
+import type { ToolAvailability, VersionManager } from "./project/command.js";
 
 const exec = promisify(execFile);
 
@@ -60,6 +60,33 @@ export function detectTools(pathVar: string): ToolAvailability {
     volta: which("volta", pathVar) !== null,
     nvm: fs.existsSync(nvmSh) ? nvmSh : null,
   };
+}
+
+/** Node versions a version manager has installed ("v22.11.0"…), or null when we can't tell. */
+export function installedNodeVersions(manager: VersionManager, tools: ToolAvailability): string[] | null {
+  const home = os.homedir();
+  const dirs =
+    manager === "nvm" && tools.nvm
+      ? [path.join(path.dirname(tools.nvm), "versions", "node")]
+      : manager === "fnm"
+        ? [
+            process.env.FNM_DIR,
+            process.env.XDG_DATA_HOME ? path.join(process.env.XDG_DATA_HOME, "fnm") : undefined,
+            path.join(home, ".local", "share", "fnm"),
+            path.join(home, "Library", "Application Support", "fnm"),
+            path.join(home, ".fnm"),
+          ]
+            .filter((d): d is string => !!d)
+            .map((d) => path.join(d, "node-versions"))
+        : [];
+  for (const d of dirs) {
+    try {
+      return fs.readdirSync(d).filter((n) => /^v\d/.test(n));
+    } catch {
+      /* not this one */
+    }
+  }
+  return null;
 }
 
 export async function defaultNodeVersion(pathVar: string): Promise<string | null> {
