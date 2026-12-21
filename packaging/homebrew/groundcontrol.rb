@@ -10,8 +10,8 @@
 class Groundcontrol < Formula
   desc "Manage local dev servers: stable ports, nice localhost URLs, dashboard, MCP"
   homepage "https://github.com/Selucus/groundcontrol"
-  url "https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-0.1.1.tgz"
-  sha256 "4bcdef5abe71d86e03e62d705a1b581b20062f8470da5fde489b39adf36adf8f"
+  url "https://registry.npmjs.org/@selucus/groundcontrol/-/groundcontrol-0.1.2.tgz"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
 
   depends_on "caddy"
@@ -20,6 +20,13 @@ class Groundcontrol < Formula
   def install
     system "npm", "install", *std_npm_args
     bin.install_symlink libexec.glob("bin/*")
+
+    # better-sqlite3 ships prebuilt binaries for every platform; keep only this one's
+    # (brew audit rejects binaries for other architectures).
+    os = OS.kernel_name.downcase
+    arch = Hardware::CPU.intel? ? "x64" : Hardware::CPU.arch.to_s
+    prebuilds = libexec/"lib/node_modules/@selucus/groundcontrol/node_modules/better-sqlite3/prebuilds"
+    prebuilds.glob("*.node").each { |f| rm(f) if f.basename.to_s != "#{os}-#{arch}.node" }
   end
 
   def caveats

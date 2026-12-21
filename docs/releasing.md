@@ -5,6 +5,7 @@ For maintainers. Ground Control ships as:
 - **npm:** one package, [`@selucus/groundcontrol`](https://www.npmjs.com/package/@selucus/groundcontrol), with the `groundcontrol`, `gctl` and `groundcontrol-mcp` commands. It holds the core daemon, CLI, MCP server and the built dashboard.
 - **Homebrew:** `brew install selucus/tap/groundcontrol`, a formula in the [Selucus/homebrew-tap](https://github.com/Selucus/homebrew-tap) repo that installs the npm tarball. The source of truth is [`packaging/homebrew/groundcontrol.rb`](../packaging/homebrew/groundcontrol.rb).
 - **GitHub Release:** the npm tarball, its sha256 and the tray app's `.dmg`.
+- **MCP Registry:** [`server.json`](../server.json) lists the MCP server as `io.github.Selucus/groundcontrol` on [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io), pointing at the npm package (`npx -y @selucus/groundcontrol mcp`).
 
 ## How the npm package is built
 
@@ -48,7 +49,8 @@ For a full end-to-end check without touching your own install, install the tarba
 2. **Make the repository public** before the first publish. `npm publish --provenance` needs a public repo, and the Homebrew formula's homepage and the npm package page link to it. Check Settings → General → Danger Zone → Change visibility, then confirm the README, SECURITY.md and issue templates are ready.
 3. **Actions variable:** set `PUBLISH_NPM` = `true` (Settings → Secrets and variables → Actions → Variables) to enable the `npm-publish` job. While it's unset, a tag only builds and drafts the GitHub Release. The job runs in the `npm` environment, so you can add required reviewers there for a manual gate.
 4. **Homebrew tap:** create the public repo `Selucus/homebrew-tap` with `Formula/groundcontrol.rb` copied from `packaging/homebrew/groundcontrol.rb`, after the first npm publish (see step 8).
-5. **Tray signing (optional):** see the `APPLE_*` secrets at the top of `.github/workflows/release.yml`.
+5. **MCP Registry (optional):** set `PUBLISH_MCP_REGISTRY` = `true` as well to enable the `mcp-registry` job. It needs no secret: it logs in with GitHub OIDC, which grants the `io.github.Selucus/*` namespace.
+6. **Tray signing (optional):** see the `APPLE_*` secrets at the top of `.github/workflows/release.yml`.
 
 ## Release checklist
 
@@ -57,7 +59,7 @@ For a full end-to-end check without touching your own install, install the tarba
    ```sh
    pnpm release:version 0.2.0
    ```
-   This sets every `package.json` (root and `packages/*`), `packages/tray/src-tauri/Cargo.toml`, its `Cargo.lock` entry, `tauri.conf.json`, and the Homebrew formula's `url`. It resets the formula's `sha256` to zeros. `pnpm release:version --check 0.2.0` verifies them, and the release workflow runs it too.
+   This sets every `package.json` (root and `packages/*`), `packages/tray/src-tauri/Cargo.toml`, its `Cargo.lock` entry, `tauri.conf.json`, both versions in `server.json`, and the Homebrew formula's `url`. It resets the formula's `sha256` to zeros. `pnpm release:version --check 0.2.0` verifies them, and the release workflow runs it too.
 3. **Changelog:** in `CHANGELOG.md`, move **Unreleased** into `## [0.2.0] - YYYY-MM-DD`. The release notes are taken from that section.
 4. **Check locally:**
    ```sh
@@ -77,6 +79,7 @@ For a full end-to-end check without touching your own install, install the tarba
    - `release`: a **draft** GitHub Release with the changelog section, the `.tgz` and `.tgz.sha256`. Versions `0.x` are marked as pre-releases.
    - `tray`: builds the universal `.dmg` and attaches it to the draft.
    - `npm-publish` (only when `PUBLISH_NPM` is `true`): publishes that exact tarball with `--provenance`. Pre-release versions such as `0.2.0-beta.1` go to the `next` dist-tag. Then it checks that the registry's tarball has the same sha256.
+   - `mcp-registry` (only when `PUBLISH_MCP_REGISTRY` is also `true`): publishes `server.json` to the MCP Registry after npm has the package.
 7. **Publish to npm**, if the job is disabled or you prefer to publish by hand. Download the `.tgz` from the draft release, then run:
    ```sh
    npm publish selucus-groundcontrol-0.2.0.tgz --access public
@@ -93,6 +96,21 @@ For a full end-to-end check without touching your own install, install the tarba
    ```
 9. **Publish the GitHub Release:** review the draft (notes, `.tgz`, `.sha256`, `.dmg`) and press **Publish release**.
 10. **After:** add a fresh `## [Unreleased]` heading to `CHANGELOG.md` if the move removed it.
+
+## MCP Registry
+
+The registry stores only metadata: [`server.json`](../server.json) at the repo root. It checks that the npm version it names has `"mcpName": "io.github.Selucus/groundcontrol"` in its published `package.json`, so publish to npm first. `pnpm release:version` keeps both versions in `server.json` in step with the package. The name is case-sensitive and must match the GitHub owner exactly (`Selucus`).
+
+To publish by hand (if the `mcp-registry` job is off or failed):
+
+```sh
+brew install mcp-publisher            # or download it from github.com/modelcontextprotocol/registry/releases
+mcp-publisher validate                # optional: checks server.json against the registry
+mcp-publisher login github            # device-code login as the Selucus GitHub account
+mcp-publisher publish                 # reads ./server.json
+```
+
+Check it: `curl -s "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Selucus/groundcontrol"`. A version can't be published twice. To fix a mistake, release a new version.
 
 ## If something goes wrong
 

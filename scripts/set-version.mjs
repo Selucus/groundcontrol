@@ -5,7 +5,8 @@
 //   pnpm release:version --check 0.2.0  # exit 1 if any file disagrees (used by release.yml)
 //
 // Files: every package.json (root and packages/*), the tray's Cargo.toml, Cargo.lock entry
-// and tauri.conf.json, and the Homebrew formula's url (its sha256 is reset to a
+// and tauri.conf.json, server.json (the MCP Registry entry: its version and its npm
+// package's version), and the Homebrew formula's url (its sha256 is reset to a
 // placeholder: fill it in after `npm publish`, see docs/releasing.md).
 import fs from "node:fs";
 import path from "node:path";
@@ -48,6 +49,17 @@ targets.push([
 ]);
 const lockRe = new RegExp(`(\\[\\[package\\]\\]\\nname = "${cargoName}"\\nversion = )"([^"]+)"`);
 targets.push([`${TRAY}/Cargo.lock`, (t) => lockRe.exec(t)?.[2], (t) => t.replace(lockRe, `$1"${version}"`)]);
+
+// server.json: the server's version and each package's version (one "version" key each).
+targets.push([
+  "server.json",
+  (t) => {
+    const j = JSON.parse(t);
+    const all = [j.version, ...(j.packages ?? []).map((p) => p.version)];
+    return all.every((v) => v === all[0]) ? all[0] : all.join(" / ");
+  },
+  (t) => t.replace(/^(\s*"version":\s*)"[^"]*"/gm, `$1"${version}"`),
+]);
 
 targets.push([
   FORMULA,

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+### Added
+- `gctl mcp` runs the MCP server, like `groundcontrol-mcp`. It lets `npx -y @selucus/groundcontrol mcp` and the MCP Registry start the server, since `npx` runs the package's `groundcontrol` command.
+- `server.json` for the official MCP Registry (`io.github.Selucus/groundcontrol`); the npm package declares the matching `mcpName`.
+- [docs/agents.md](docs/agents.md): connecting Claude Code, Cursor, Codex, VS Code, Windsurf, Zed and Claude Desktop.
+
+### Fixed
+- The MCP server starts and lists its tools before `gctl setup` has run; tool calls then explain that setup is needed, instead of the server exiting at launch.
+- Homebrew: the formula keeps only the better-sqlite3 prebuilt binary for your platform, so `brew audit --strict` passes.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed
@@ -69,6 +80,7 @@ First public release.
 **Security**
 - Core listens on `127.0.0.1` only and requires a bearer token for every API call. Foreign `Host` headers (DNS rebinding) and cross-origin mutating requests (CSRF) are rejected. Caddy refuses non-loopback clients. Custom commands and `env` changes need explicit confirmation. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Selucus/groundcontrol/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Selucus/groundcontrol/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Selucus/groundcontrol/releases/tag/v0.1.0

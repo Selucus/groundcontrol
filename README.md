@@ -1,14 +1,32 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.svg" width="88" height="88" alt="">
+</p>
 
-# Ground Control
+<h1 align="center">Ground Control</h1>
 
-A personal manager for local dev servers. Ground Control finds your projects, runs them in the background under its own process supervisor, gives each one a stable port and a nice URL (`https://blog.localhost`), and shows status, real ports, RAM/CPU, logs and idle time in a web dashboard, a menu-bar tray app, a CLI, and an MCP server for AI agents.
+<p align="center">
+  <b>Every local project at <code>https://name.localhost</code>, running in the background, and your AI agent can run them too.</b>
+</p>
 
-- **Zero config:** point it at a folder and every `package.json` with a dev script turns up in the inbox.
-- **Reliable:** dev servers run detached from Ground Control itself, so they survive terminal closes and core restarts, crashes and upgrades. Stopping kills the whole process tree and checks that the port is really free. Core starts at login and brings back what was running.
-- **Stable ports and URLs:** each project keeps a port from `4100-4999`. Vite, Next, Astro, Nuxt, SvelteKit and Remix get the right `--port` flag, and Caddy serves `https://<id>.localhost`.
+<p align="center">
+  <a href="https://www.npmjs.com/package/@selucus/groundcontrol"><img src="https://img.shields.io/npm/v/@selucus/groundcontrol?color=4f46e5" alt="npm"></a>
+  <a href="https://github.com/Selucus/groundcontrol/actions/workflows/ci.yml"><img src="https://github.com/Selucus/groundcontrol/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-lightgrey" alt="macOS and Linux">
+</p>
+
+<p align="center">
+  <img src="assets/demo.gif" width="900" alt="The Ground Control dashboard: enabling a newly found project, starting it, opening https://blog.localhost, streaming logs, then gctl ls in a terminal">
+</p>
+
+If you have more than a handful of projects, you know the routine: which one was on 3000, which terminal tab is the API in, why is port 5173 taken. Ground Control finds your projects, gives each one a stable port and a real URL (`https://blog.localhost`), and runs them in the background under its own supervisor. You see status, ports, RAM/CPU, logs and idle time in a dashboard, a menu-bar app and a CLI, and an MCP server lets Claude Code, Cursor or Codex start a project and read its logs for you.
+
+- **Zero config:** point it at a folder and every `package.json` with a dev script (and Python web apps) turns up in the inbox.
+- **Reliable:** dev servers run detached, so they survive closing the terminal, core restarts and upgrades. Stopping kills the whole process tree and checks that the port is really free. Core starts at login and brings back what was running.
+- **Stable ports and URLs:** each project keeps a port from `4100-4999`. Vite, Next, Astro, Nuxt, SvelteKit and Remix get the right `--port` flag, and Caddy serves trusted `https://<id>.localhost`.
 - **Scale to zero:** idle projects can stop themselves. Visiting a stopped project's URL starts it again, and the page reloads once the server is ready.
-- **Agent-friendly:** the MCP tools let Claude Code and other agents start a project and get a working URL in one call.
+- **Agent-friendly:** one MCP call starts a project and returns a working URL, or the crash logs and what's wrong (missing `.env` keys, a port held by something else).
+- **Local only:** no account, no telemetry, nothing leaves your machine. MIT licensed.
 
 ## Install
 
@@ -46,6 +64,12 @@ Flags: `--yes` (accept defaults, no prompts), `--roots ~/code,~/work`, `--no-tru
 From a source checkout instead: `pnpm install && pnpm build && node packages/cli/dist/index.js setup` (setup links the commands onto your `PATH`).
 
 ## Everyday use
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.png">
+  <img src="assets/dashboard-light.png" alt="The dashboard: projects grouped into folders with status, URL, port, RAM, CPU and uptime">
+</picture>
+
 
 Most commands take an id, `.` or a path, or no id for the project in the current folder.
 
@@ -178,6 +202,12 @@ gctl mcp-config            # JSON for other agents' MCP settings
 | `list_projects`, `get_project`, `get_url`, `list_ports`, `stop_project` | the rest |
 
 Agents can't add, rename or reconfigure projects, and they can't stop or restart projects marked `agentProtected`. Every MCP action appears in the event log (`gctl events`).
+
+Setup for Cursor, Codex, VS Code, Windsurf, Zed and Claude Desktop: [docs/agents.md](docs/agents.md).
+
+<p align="center">
+  <img src="assets/mcp.png" width="760" alt="An agent asked to start the api calls list_projects, start_project and get_logs, and explains that DATABASE_URL is missing from .env">
+</p>
 
 ## Tray app
 

@@ -2,7 +2,7 @@
 import os from "node:os";
 import path from "node:path";
 import { ApiError, type GroundControlClient, type LogEntry, type ProjectView } from "@groundcontrol/shared";
-import { clientFromEnv, packageVersion } from "@groundcontrol/core/light";
+import { clientFromEnv, connectInfo, packageVersion } from "@groundcontrol/core/light";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -12,7 +12,19 @@ import { z } from "zod";
  * start, stop, restart and read, but never change commands, env or config.
  */
 
-const { client, info } = clientFromEnv("mcp");
+/**
+ * Connect lazily, on the first tool call. The server has to start and list its tools even
+ * before `gctl setup` has written a token (MCP clients and directories probe it that way);
+ * without one, each tool call returns the "run gctl setup" error instead.
+ */
+let connected: GroundControlClient | null = null;
+const client = new Proxy({} as GroundControlClient, {
+  get(_target, key) {
+    connected ??= clientFromEnv("mcp").client;
+    const v = (connected as unknown as Record<PropertyKey, unknown>)[key];
+    return typeof v === "function" ? v.bind(connected) : v;
+  },
+});
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
@@ -58,7 +70,7 @@ async function guard(fn: () => Promise<ToolResult>): Promise<ToolResult> {
     }
     const msg = (err as Error).message ?? String(err);
     if (/ECONNREFUSED|fetch failed/i.test(msg)) {
-      return text(`Ground Control core is not reachable at ${info.baseUrl}. Ask the user to run \`gctl core start\`.`, true);
+      return text(`Ground Control core is not reachable at ${connectInfo().baseUrl}. Ask the user to run \`gctl core start\`.`, true);
     }
     return text(`Error: ${msg}`, true);
   }

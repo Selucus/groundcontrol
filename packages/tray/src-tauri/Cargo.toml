@@ -1,6 +1,6 @@
 [package]
 name = "groundcontrol-tray"
-version = "0.1.1"
+version = "0.1.2"
 description = "Ground Control menu-bar tray app"
 license = "MIT"
 edition = "2021"

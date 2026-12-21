@@ -1,6 +1,6 @@
 {
   "name": "@selucus/groundcontrol",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run and manage all your local dev servers: stable ports, https://<project>.localhost URLs, a dashboard, CLI and MCP server.",
   "keywords": [
     "dev-server",
@@ -23,6 +23,7 @@
     "url": "git+https://github.com/Selucus/groundcontrol.git"
   },
   "license": "MIT",
+  "mcpName": "io.github.Selucus/groundcontrol",
   "author": "Ben Chapman",
   "type": "module",
   "bin": {

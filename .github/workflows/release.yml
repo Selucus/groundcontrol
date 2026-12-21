@@ -8,6 +8,11 @@ name: Release
 #   NPM_TOKEN                     npm automation (or granular publish) token for `@selucus/groundcontrol`
 # Provenance (--provenance) requires the GitHub repository to be public.
 #
+# MCP Registry: the `mcp-registry` job runs after `npm-publish` only when the repository
+# variable PUBLISH_MCP_REGISTRY is also "true". It needs no secret: it logs in with GitHub
+# OIDC (id-token: write), which grants the io.github.Selucus/* namespace. The registry checks
+# that the npm version named in server.json has "mcpName": "io.github.Selucus/groundcontrol".
+#
 # Apple signing/notarization, only when the tray app is signed (see the `tray` job):
 #   APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
 #   APPLE_CERTIFICATE_PASSWORD  password for that .p12
@@ -219,3 +224,47 @@ jobs:
           echo "built $built, registry $got"
           [ "$built" = "$got" ] || { echo "::error::registry tarball differs from the built one"; exit 1; }
           echo "Homebrew sha256 for $VERSION: \`$got\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Lists this version in the official MCP Registry (registry.modelcontextprotocol.io) from
+  # server.json, after npm has the package. Off until PUBLISH_MCP_REGISTRY is "true".
+  # By hand instead: see "MCP Registry" in docs/releasing.md.
+  mcp-registry:
+    needs: [pack, npm-publish]
+    if: vars.PUBLISH_NPM == 'true' && vars.PUBLISH_MCP_REGISTRY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # `mcp-publisher login github-oidc`
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "$archive" "$base_url/$archive"
+          curl -fsSL -o "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: server.json matches the tag
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          got=$(jq -r '[.version, .packages[].version] | unique | join(" ")' server.json)
+          [ "$got" = "$VERSION" ] || { echo "::error::server.json has version(s) $got, expected $VERSION"; exit 1; }
+
+      - name: Log in to the MCP Registry (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json
+        run: ./mcp-publisher publish server.json

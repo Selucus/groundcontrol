@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { clientFromEnv, connectInfo, packageVersion, resolvePaths, stopAllRecorded } from "@groundcontrol/core/light";
 import { ApiError, type GroundControlClient, type LogEntry, type LogLine, type ProjectView, type StartResult, type WsServerMessage } from "@groundcontrol/shared";
 import { Command, InvalidArgumentError } from "commander";
@@ -1080,6 +1081,15 @@ program
   .description("stop trusting the local CA (and with --delete-ca, delete it)")
   .option("--delete-ca", "also delete the CA's files; a new, untrusted one is created on the next start")
   .action((o: { deleteCa?: boolean }) => run(() => untrust(o)));
+
+// Same server as the `groundcontrol-mcp` bin. Registries and `npx @selucus/groundcontrol mcp`
+// run the package's main bin (groundcontrol), so it needs a subcommand to reach the MCP server.
+program
+  .command("mcp")
+  .description("run the MCP server for AI agents on stdio (same as `groundcontrol-mcp`)")
+  .action(async () => {
+    await import(pathToFileURL(bundled().mcp).href);
+  });
 
 program
   .command("mcp-config")
