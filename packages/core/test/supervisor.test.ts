@@ -185,18 +185,19 @@ describeIf("supervisor", () => {
     await s.connect();
     const events: (SupervisorProcEvent & { t: number })[] = [];
     s.on("proc", (e) => events.push({ ...e, t: Date.now() }));
-    await s.start(spec(dir, "gc:crash", "echo boom; exit 3", { restartDelayMs: 100, maxRestarts: 3 }));
+    await s.start(spec(dir, "gc:crash", "echo boom; exit 3", { restartDelayMs: 300, maxRestarts: 3 }));
     await until(async () => (await s.describe("gc:crash"))?.status === "errored", 8000);
     const exits = events.filter((e) => e.event === "exit");
     const onlines = events.filter((e) => e.event === "online");
     expect(exits).toHaveLength(4); // 1 start + 3 restarts
     expect(exits.every((e) => e.exitCode === 3)).toBe(true);
     expect(onlines).toHaveLength(4);
-    // Gaps between an exit and the next start grow: ~100, ~150, ~225ms.
+    // Gaps between an exit and the next start grow: ~300, ~450, ~675ms. Spawn time adds
+    // jitter on busy CI runners, so each step only has to grow by half what it should.
     const gaps = exits.slice(0, 3).map((e, i) => onlines[i + 1]!.t - e.t);
-    expect(gaps[0]).toBeGreaterThanOrEqual(90);
-    expect(gaps[1]).toBeGreaterThan(gaps[0]! + 20);
-    expect(gaps[2]).toBeGreaterThan(gaps[1]! + 30);
+    expect(gaps[0]).toBeGreaterThanOrEqual(280);
+    expect(gaps[1]).toBeGreaterThan(gaps[0]! + 75);
+    expect(gaps[2]).toBeGreaterThan(gaps[1]! + 110);
     const p = await s.describe("gc:crash");
     expect(p).toMatchObject({ restarts: 3, exitCode: 3, pid: 0 });
   }, 15_000);
