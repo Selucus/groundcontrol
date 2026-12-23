@@ -187,8 +187,10 @@ jobs:
   # Publishing is separate from the draft so a bad build never reaches npm, and it is off
   # until the repository variable PUBLISH_NPM is set to "true". It publishes the exact
   # tarball attached to the draft release (same sha256 as printed by `pack`).
+  # Not gated on the tray build: macOS runners are sometimes never assigned, and the
+  # npm package (and Homebrew, which installs it) doesn't depend on the .dmg.
   npm-publish:
-    needs: [pack, tray]
+    needs: [pack, release]
     if: vars.PUBLISH_NPM == 'true'
     runs-on: ubuntu-latest
     environment: npm
