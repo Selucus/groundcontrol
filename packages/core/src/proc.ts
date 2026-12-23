@@ -138,6 +138,21 @@ export function kill(pid: number, signal: NodeJS.Signals = "SIGKILL"): boolean {
   }
 }
 
+/** pid + full command line of every process (empty where ps is unavailable). */
+export async function commandLines(): Promise<{ pid: number; command: string }[]> {
+  try {
+    const { stdout } = await exec("ps", ["-A", "-ww", "-o", "pid=,command="], { maxBuffer: 32 * 1024 * 1024, timeout: 10_000 });
+    const out: { pid: number; command: string }[] = [];
+    for (const line of stdout.split("\n")) {
+      const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+      if (m) out.push({ pid: Number(m[1]), command: m[2]! });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**

@@ -14,7 +14,8 @@ import { openDb } from "../src/db/index.js";
 import { LogService } from "../src/logs.js";
 import { platform } from "../src/platform/index.js";
 import type { Supervisor, SupervisedProc } from "../src/supervisor.js";
-import { portFree, portFromBindError } from "../src/proxy.js";
+import { CADDY_PROC_NAME, ProxyManager, portFree, portFromBindError } from "../src/proxy.js";
+import { isAlive } from "../src/proc.js";
 import { Registry } from "../src/registry.js";
 import { MAX_RESTARTS, Runtime } from "../src/runtime.js";
 
@@ -203,6 +204,40 @@ describe("proxy port helpers", () => {
     expect(await portFree(port)).toBe(false);
     await new Promise<void>((r) => srv.close(() => r()));
     expect(await portFree(port)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("kills Caddies started with our config that the supervisor doesn't own", async () => {
+    const { spawn } = await import("node:child_process");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gc-stray-"));
+    const configFile = path.join(dir, "caddy.json");
+    const fake = path.join(dir, "caddy"); // looks like `caddy run --config <file>` to ps
+    fs.writeFileSync(fake, "#!/bin/sh\ntrap 'exit 0' TERM\nsleep 30 &\nwait\n", { mode: 0o755 });
+    const start = (cfg: string) => {
+      const c = spawn(fake, ["run", "--config", cfg], { detached: true, stdio: "ignore" });
+      c.unref();
+      return c.pid!;
+    };
+    const ours = start(configFile);
+    const stray = start(configFile);
+    const other = start(path.join(dir, "elsewhere.json")); // another Ground Control (sandbox): leave it
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      const sup = { describe: async (name: string) => (name === CADDY_PROC_NAME ? { pid: ours } : null) } as unknown as Supervisor;
+      const pm = new ProxyManager(sup, pino({ level: "silent" }), configFile, () => ({}) as never);
+      expect(await pm.killStrays()).toBe(1);
+      expect(isAlive(stray)).toBe(false);
+      expect(isAlive(ours)).toBe(true);
+      expect(isAlive(other)).toBe(true);
+    } finally {
+      for (const p of [ours, stray, other]) {
+        try {
+          process.kill(-p, "SIGKILL"); // the group: sh and its sleep
+        } catch {
+          /* gone */
+        }
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -114,8 +114,11 @@ export const MAX_RESTARTS = 5;
 const CRASH_WINDOW_MS = 5 * 60_000;
 const INSTALL_PREFIX = "gcjob:install:";
 const STOP_PORT_WAIT_MS = 6_000;
-/** EDEADLK: what exec of an iCloud "Optimize Mac Storage" placeholder file fails with. */
-const ICLOUD_OFFLOADED_RE = /Resource deadlock avoided/;
+/**
+ * EDEADLK (errno 11 on macOS): what exec or read of an iCloud "Optimize Mac Storage"
+ * placeholder fails with. The shell prints the strerror text; Node only knows it as -11.
+ */
+export const ICLOUD_OFFLOADED_RE = /Resource deadlock avoided|Unknown system error -11\b|\bEDEADLK\b/;
 const HOST_BLOCKED_RE =
   /blocked request|invalid host header|forbidden host|disallowed host|host .* is not allowed|allowedHosts|allowedDevOrigins|ALLOWED_HOSTS/i;
 
@@ -906,8 +909,9 @@ export class Runtime extends EventEmitter<RuntimeEvents> {
       if (diag.conflict) s.conflict = diag.conflict;
     } else if (s.icloudOffloaded) {
       error =
-        "macOS couldn't run files iCloud has offloaded to save space (\"Resource deadlock avoided\"). " +
-        "Move the project out of ~/Documents or ~/Desktop, or turn off Optimize Mac Storage in iCloud Drive settings.";
+        "macOS couldn't read files iCloud has offloaded to save space (\"Resource deadlock avoided\"). " +
+        "Delete node_modules and install again to fix it now; to stop it recurring, move the project out of " +
+        "~/Documents or ~/Desktop, or turn off Optimize Mac Storage in iCloud Drive settings.";
     }
     // Record the crash in one synchronous block so observers never see "crashed" without its event.
     if (s.runId) this.registry.endRun(s.runId, "crash", exitCode);

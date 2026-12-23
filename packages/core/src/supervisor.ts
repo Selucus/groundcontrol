@@ -122,7 +122,16 @@ export interface SupervisorOptions {
   rotateBytes?: number;
   /** Non-fatal problems (unreadable table, failed restarts). */
   onWarn?: (msg: string, err?: unknown) => void;
+  /** How long a live adopted pid's start time must keep disagreeing before it counts as reused (default 60s). */
+  reuseConfirmMs?: number;
+  /** Start-time lookup (tests inject skew). */
+  startTimes?: typeof startTimes;
 }
+
+/** A poll gap this long means the machine slept (timers don't fire while asleep). */
+const WAKE_GAP_MS = 5_000;
+/** After a wake, ps start times can be off for a while: don't judge adopted pids by them. */
+const WAKE_SETTLE_MS = 60_000;
 
 export class Supervisor extends EventEmitter<SupervisorEvents> {
   readonly dir: string;
@@ -137,6 +146,12 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
   #rotateBytes: number;
   #warn: (msg: string, err?: unknown) => void;
   #memChecking = false;
+  #lastPoll = 0;
+  #settleUntil = 0;
+  /** Adopted procs whose pid is alive but whose start time disagreed: when it was first seen. */
+  #mismatchSince = new Map<string, number>();
+  #reuseConfirmMs: number;
+  #startTimes: typeof startTimes;
 
   constructor(dir: string, opts: SupervisorOptions = {}) {
     super();
@@ -145,6 +160,8 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
     this.#pollMs = opts.pollMs ?? 1000;
     this.#rotateBytes = opts.rotateBytes ?? LOG_ROTATE_BYTES;
     this.#warn = opts.onWarn ?? (() => undefined);
+    this.#reuseConfirmMs = opts.reuseConfirmMs ?? 60_000;
+    this.#startTimes = opts.startTimes ?? startTimes;
   }
 
   get connected(): boolean {
@@ -160,7 +177,7 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     this.#recs = new Map(readTable(this.tableFile, this.#warn).map((r) => [r.spec.name, r]));
     const pids = [...this.#recs.values()].filter((r) => r.pid > 0).map((r) => r.pid);
-    const starts = await startTimes(pids);
+    const starts = await this.#startTimes(pids);
     this.#connected = true;
     const respawn: Rec[] = [];
     for (const rec of [...this.#recs.values()]) {
@@ -436,7 +453,7 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
     if (pid <= 1) return;
     const own = this.#live.get(rec.spec.name)?.child?.pid === pid;
     if (!own) {
-      const starts = await startTimes([pid]);
+      const starts = await this.#startTimes([pid]);
       if (!this.#matches(rec, starts)) return; // already gone, or the pid was reused
     }
     const rows = await snapshot(0).catch(() => null);
@@ -536,6 +553,9 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
 
   #onPoll(): void {
     this.#ticks++;
+    const now = Date.now();
+    if (this.#lastPoll && now - this.#lastPoll > Math.max(WAKE_GAP_MS, this.#pollMs * 5)) this.#settleUntil = now + WAKE_SETTLE_MS;
+    this.#lastPoll = now;
     for (const rec of this.#recs.values()) {
       const live = this.#live.get(rec.spec.name);
       for (const t of live?.tails ?? []) t.read(true);
@@ -553,9 +573,31 @@ export class Supervisor extends EventEmitter<SupervisorEvents> {
   async #verifyAdopted(): Promise<void> {
     const recs = [...this.#recs.values()].filter((r) => r.status === "online" && r.pid > 0 && !this.#live.get(r.spec.name)?.child);
     if (!recs.length) return;
-    const starts = await startTimes(recs.map((r) => r.pid));
-    if (!starts) return;
-    for (const rec of recs) if (rec.status === "online" && !this.#matches(rec, starts)) this.#afterExit(rec, null);
+    // Right after a sleep/wake, macOS can report shifted start times for every process.
+    // Treating that as pid reuse would respawn live processes on top of themselves (a second
+    // Caddy sharing the ports, dev servers crash-looping on EADDRINUSE).
+    if (Date.now() < this.#settleUntil) return;
+    const starts = await this.#startTimes(recs.map((r) => r.pid));
+    if (!starts || Date.now() < this.#settleUntil) return;
+    const now = Date.now();
+    for (const rec of recs) {
+      const name = rec.spec.name;
+      if (rec.status !== "online" || this.#matches(rec, starts)) {
+        this.#mismatchSince.delete(name);
+        continue;
+      }
+      // Gone entirely: the liveness poll handles exits; here it's only reuse vs. a skewed clock.
+      if (starts.has(rec.pid) && isAlive(rec.pid)) {
+        const since = this.#mismatchSince.get(name);
+        if (since === undefined) {
+          this.#mismatchSince.set(name, now);
+          continue;
+        }
+        if (now - since < this.#reuseConfirmMs) continue;
+      }
+      this.#mismatchSince.delete(name);
+      this.#afterExit(rec, null);
+    }
   }
 
   async #checkMemory(): Promise<void> {
