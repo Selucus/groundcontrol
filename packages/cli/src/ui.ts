@@ -80,7 +80,7 @@ export function projectLine(p: ProjectView): string[] {
   if (p.registryStatus === "discovered") notes.push(c.cyan("new"));
   if (p.registryStatus === "hidden") notes.push(c.gray("hidden"));
   if (p.registryStatus === "missing") notes.push(c.gray("missing"));
-  if (p.needsInstall && p.status === "stopped") notes.push(c.dim(`needs install`));
+  if (p.needsInstall && p.status === "stopped") notes.push(c.dim(p.missingNode ? `needs Node ${p.missingNode}` : `needs install`));
   if (!p.runnable) {
     return [`${c.dim("▾")} ${c.bold(p.id)}`, c.dim("group"), "", "", "", "", c.dim(p.path.replace(process.env.HOME ?? "~", "~"))];
   }

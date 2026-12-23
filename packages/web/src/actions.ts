@@ -125,7 +125,7 @@ async function simple(label: string, fn: () => Promise<unknown>, success?: strin
 export async function installDeps(p: ProjectView): Promise<boolean> {
   try {
     await api.install(p.id);
-    toast("pending", `Installing dependencies for ${p.name}…`, `${p.packageManager} install`, { action: { label: "Logs", run: () => openLogs(p.id) } });
+    toast("pending", p.missingNode ? `Installing Node ${p.missingNode} for ${p.name}…` : `Installing dependencies for ${p.name}…`, p.missingNode ? "via your Node version manager" : `${p.packageManager} install`, { action: { label: "Logs", run: () => openLogs(p.id) } });
     return true;
   } catch (err) {
     toast("error", `Install failed for ${p.name}`, errorMessage(err), { action: { label: "Logs", run: () => openLogs(p.id, "lastError") } });

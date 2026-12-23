@@ -39,7 +39,7 @@ export function statusTitle(status: RunStatus, p?: ProjectView): string {
   else if (status === "unhealthy") extra = p.httpStatus != null ? `HTTP ${p.httpStatus}` : (p.problem ?? "no HTTP answer");
   else if (status === "crashed") extra = firstLine(p.error) ?? p.problem;
   else if (status === "running") extra = p.idle ? "idle" : p.restartPending ? "restart to apply settings" : null;
-  else if (status === "stopped") extra = p.conflict ? `port :${p.conflict.port} busy` : p.needsInstall ? "dependencies not installed" : null;
+  else if (status === "stopped") extra = p.conflict ? `port :${p.conflict.port} busy` : p.missingNode ? `Node ${p.missingNode} not installed` : p.needsInstall ? "dependencies not installed" : null;
   return extra ? `${base} · ${extra}` : base;
 }
 

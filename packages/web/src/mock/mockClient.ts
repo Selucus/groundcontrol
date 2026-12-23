@@ -79,6 +79,7 @@ function mk(s: Seed): ProjectView {
     restarts: 0,
     nodeVersion: "22.12.0",
     needsInstall: false,
+    missingNode: null,
     cpu: running ? rand(0.2, 4) : null,
     mem: running ? rand(150, 500) * MB : null,
     memWarning: false,
