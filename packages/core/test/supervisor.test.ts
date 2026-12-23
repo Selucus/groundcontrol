@@ -144,6 +144,59 @@ describeIf("supervisor", () => {
     }
   });
 
+  it("does not respawn a live adopted process when start times are briefly skewed (sleep/wake)", async () => {
+    const dir = tmp();
+    const a = sup(dir);
+    await a.connect();
+    await a.start(spec(dir, "gc:steady", "sleep 60"));
+    const pid = (await a.describe("gc:steady"))!.pid;
+    await a.disconnect();
+
+    let skew = false;
+    const real = (await import("../src/proc.js")).startTimes;
+    const skewed = async (pids: number[]) => {
+      const m = await real(pids);
+      if (m && skew) for (const [p, t] of m) m.set(p, t + 3600);
+      return m;
+    };
+    const b = new Supervisor(path.join(dir, "sup"), { pollMs: 20, startTimes: skewed, reuseConfirmMs: 60_000 });
+    sups.push(b);
+    const events: SupervisorProcEvent[] = [];
+    b.on("proc", (e) => events.push(e));
+    await b.connect();
+    expect(await b.describe("gc:steady")).toMatchObject({ pid, status: "online" });
+    skew = true;
+    await sleep(2500); // several verification rounds (every 30 polls)
+    expect(events.filter((e) => e.event === "exit")).toEqual([]);
+    expect(await b.describe("gc:steady")).toMatchObject({ pid, status: "online", restarts: 0 });
+    skew = false;
+  }, 15_000);
+
+  it("still treats a persistently mismatched live pid as reused", async () => {
+    const dir = tmp();
+    const a = sup(dir);
+    await a.connect();
+    await a.start(spec(dir, "gc:reused", "sleep 60", { autorestart: false }));
+    const pid = (await a.describe("gc:reused"))!.pid;
+    await a.disconnect();
+
+    let skew = false;
+    const real = (await import("../src/proc.js")).startTimes;
+    const skewed = async (pids: number[]) => {
+      const m = await real(pids);
+      if (m && skew) for (const [p, t] of m) m.set(p, t + 3600);
+      return m;
+    };
+    const b = new Supervisor(path.join(dir, "sup"), { pollMs: 20, startTimes: skewed, reuseConfirmMs: 200 });
+    sups.push(b);
+    await b.connect();
+    skew = true;
+    await until(async () => (await b.describe("gc:reused"))?.status === "stopped", 8000);
+    // Never signalled: it no longer looks like ours.
+    expect(isAlive(pid)).toBe(true);
+    process.kill(pid, "SIGKILL");
+  }, 15_000);
+
   it("kills the whole group, children that left it, and escalates to SIGKILL", async () => {
     const dir = tmp();
     const s = sup(dir);

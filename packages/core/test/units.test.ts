@@ -325,3 +325,13 @@ describe("collapseRepeats", async () => {
     expect(collapseRepeats(["x", "y", "z"])).toEqual(["x", "y", "z"]);
   });
 });
+
+describe("iCloud offloaded-file detection", () => {
+  it("matches the shell's and Node's forms of EDEADLK", async () => {
+    const { ICLOUD_OFFLOADED_RE } = await import("../src/runtime.js");
+    expect(ICLOUD_OFFLOADED_RE.test("sh: /x/node_modules/.bin/next: Resource deadlock avoided")).toBe(true);
+    expect(ICLOUD_OFFLOADED_RE.test("Error: Unknown system error -11: Unknown system error -11, read")).toBe(true);
+    expect(ICLOUD_OFFLOADED_RE.test("Error: Unknown system error -110")).toBe(false);
+    expect(ICLOUD_OFFLOADED_RE.test("listen EADDRINUSE: address already in use")).toBe(false);
+  });
+});

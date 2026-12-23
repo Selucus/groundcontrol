@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { Logger } from "pino";
 import type { Supervisor } from "./supervisor.js";
-import { sleep } from "./proc.js";
+import { commandLines, isAlive, kill, sleep } from "./proc.js";
 
 const exec = promisify(execFile);
 
@@ -194,6 +194,8 @@ export interface ProxyStatus {
 
 /** Who is listening where (lsof/ss), to say what holds a port Caddy couldn't bind. */
 export type ListenerLookup = () => Promise<{ port: number; pid: number; command: string }[]>;
+/** pid + command line of running processes, to find Caddies started with our config. */
+export type ProcessLookup = () => Promise<{ pid: number; command: string }[]>;
 
 /** Ports to try, in order, when the preferred one is taken (OrbStack, another proxy…). */
 const HTTP_FALLBACKS = [8080, 9080, 10080];
@@ -239,6 +241,7 @@ export class ProxyManager {
     private readonly configFile: string,
     private readonly input: () => ProxyInput,
     private readonly listeners: ListenerLookup = async () => [],
+    private readonly processes: ProcessLookup = commandLines,
   ) {}
 
   get status(): ProxyStatus {
@@ -277,6 +280,7 @@ export class ProxyManager {
     // then no push could ever fix it. Core pushes the full config once Caddy answers.
     this.#writeConfig(this.#bootConfig());
 
+    await this.killStrays();
     if (await this.#adminUp()) return;
     const existing = await this.supervisor.describe(CADDY_PROC_NAME);
     if (existing?.status === "online") {
@@ -318,6 +322,7 @@ export class ProxyManager {
     if (this.#healing || !this.#caddyPath) return;
     this.#healing = true;
     try {
+      if (await this.killStrays()) await this.push();
       const loaded = await this.#serverLoaded();
       if (loaded === null) {
         this.log.warn("Caddy admin API is not answering; restarting Caddy");
@@ -335,6 +340,24 @@ export class ProxyManager {
     } finally {
       this.#healing = false;
     }
+  }
+
+  /**
+   * Kill Caddies started with our config file that the supervisor isn't tracking (left by an
+   * earlier core, or a record lost to a bad liveness check). Caddy binds with SO_REUSEPORT,
+   * so a second one shares the ports and admin API and serves part of the traffic with stale
+   * routes: pages stuck on "starting", or reloading forever. Returns how many were killed.
+   */
+  async killStrays(): Promise<number> {
+    const ours = (await this.supervisor.describe(CADDY_PROC_NAME))?.pid ?? 0;
+    const strays = (await this.processes()).filter(
+      (p) => p.pid !== ours && p.pid !== process.pid && /(^|\/)caddy\s+run\b/.test(p.command) && p.command.includes(`--config ${this.configFile}`),
+    );
+    for (const p of strays) kill(p.pid, "SIGTERM");
+    for (let i = 0; i < 20 && strays.some((p) => isAlive(p.pid)); i++) await sleep(100);
+    for (const p of strays) if (isAlive(p.pid)) kill(p.pid, "SIGKILL");
+    if (strays.length) this.log.warn({ pids: strays.map((p) => p.pid) }, "killed a stray Caddy that was sharing Ground Control's ports");
+    return strays.length;
   }
 
   /** true: our server is loaded; false: Caddy is up without it; null: admin API is down. */
