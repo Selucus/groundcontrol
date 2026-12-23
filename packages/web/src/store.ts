@@ -89,6 +89,10 @@ interface State {
   toasts: Toast[];
   conflict: ConflictState | null;
   confirm: ConfirmState | null;
+  /** The "New folder" dialog, with the projects to start with ticked. */
+  newFolder: { ids: string[] } | null;
+  /** Id of the project being dragged onto a folder, while a drag is in progress. */
+  dragging: string | null;
 }
 
 const THEME_KEY = "groundcontrol.theme";
@@ -144,6 +148,8 @@ export const useStore = create<State>()(() => ({
   toasts: [],
   conflict: null,
   confirm: null,
+  newFolder: null,
+  dragging: null,
 }));
 
 const set = useStore.setState;
@@ -363,6 +369,7 @@ export function closeTopmost(): boolean {
     return true;
   }
   if (s.conflict) return set({ conflict: null }), true;
+  if (s.newFolder) return set({ newFolder: null }), true;
   if (s.shortcutsOpen) return set({ shortcutsOpen: false }), true;
   if (s.paletteOpen) return set({ paletteOpen: false }), true;
   if (s.settingsProjectId) return set({ settingsProjectId: null }), true;

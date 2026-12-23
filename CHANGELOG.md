@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - If a project asks for a Node version (`.nvmrc`, `.node-version`) that nvm or fnm hasn't installed, Ground Control shows "needs Node 22" instead of retrying a start that can't work. The Install button, `gctl install` and `gctl start --install` install that version first, then any missing dependencies.
 - A clear message when a project crashes because macOS couldn't run files iCloud had offloaded ("Resource deadlock avoided"). This happens to projects in ~/Documents or ~/Desktop when Optimize Mac Storage is on. Node's form of the error ("Unknown system error -11") is recognised too.
 
+- Folders are easier to make. A **New folder** button in the toolbar (and in the command palette) asks for a name and lets you tick the projects to put in it. Projects can be dragged onto a folder, or onto any project in it; dropping on **Other projects** unfiles one, and dropping on the box that appears while dragging starts a new folder.
+
 ### Fixed
 - After a Mac woke from sleep, Ground Control could decide that dev servers and Caddy left running by an earlier core had exited, and start second copies on top of them. The new dev servers crash-looped on "address already in use". The second Caddy shared the ports and served stale routes, so pages could sit on "starting" and reload forever. Ground Control now waits for the clock to settle after a wake and only treats a running process as gone when its start time keeps disagreeing.
 - Ground Control kills a stray Caddy started with its config that it isn't tracking, instead of running alongside it.

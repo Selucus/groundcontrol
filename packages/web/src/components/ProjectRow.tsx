@@ -1,9 +1,10 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import type { MetricPoint, ProjectView, RunStatus } from "@groundcontrol/shared";
-import { deleteFolder, openLogs, pinToActualPort, renameFolder, startMany, stopMany } from "../actions";
+import { deleteFolder, dropMoves, dropOnFolder, folderOfRow, openLogs, pinToActualPort, renameFolder, startMany, stopMany } from "../actions";
+import { projectDragProps, useProjectDrop } from "../lib/dnd";
 import { folderKey } from "../lib/rows";
 import { fmtAgo, fmtBytes, fmtCpu, fmtDuration, splitUrl, tildify } from "../lib/format";
-import { toggleCollapsed } from "../store";
+import { toggleCollapsed, useStore } from "../store";
 import { FrameworkMark } from "./FrameworkMark";
 import { IconChevron, IconFolder, IconMore, IconNote, IconPin, IconPlay, IconStop } from "./Icons";
 import { Button, IconButton, MenuItem, Popover } from "./ui";
@@ -33,6 +34,8 @@ export const ProjectRow = memo(function ProjectRow({ project: p, status, depth, 
   const missing = p.registryStatus === "missing";
   const live = status === "running" || status === "unhealthy";
   const idleFor = p.lastActiveAt ? now - p.lastActiveAt : p.startedAt ? now - p.startedAt : 0;
+  const drop = useRowDrop(p.id);
+  const beingDragged = useStore((s) => s.dragging === p.id);
 
   return (
     <div
@@ -42,7 +45,9 @@ export const ProjectRow = memo(function ProjectRow({ project: p, status, depth, 
       data-row-id={p.id}
       onMouseDown={() => onSelect(p.id)}
       onDoubleClick={() => !missing && openLogs(p.id)}
-      className={`${GRID} group relative h-[34px] border-b border-line px-3 ${selected ? "bg-selected" : "hover:bg-hover"} ${missing ? "opacity-55" : ""}`}
+      {...(depth === 0 ? projectDragProps(p.id) : {})}
+      {...drop.props}
+      className={`${GRID} group relative h-[34px] border-b border-line px-3 ${drop.over ? "bg-accent-soft" : selected ? "bg-selected" : "hover:bg-hover"} ${missing || beingDragged ? "opacity-55" : ""}`}
     >
       {selected && <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />}
       {/* name */}
@@ -128,6 +133,8 @@ function UrlLink({ url, live, proxyPort }: { url: string; live: boolean; proxyPo
       target="_blank"
       rel="noreferrer"
       title={url}
+      // Dragging the row (to a folder) beats dragging the link's URL.
+      draggable={false}
       className={`flex min-w-0 text-[12px] hover:underline ${live ? "text-fg" : "text-muted"}`}
       onClick={(e) => e.stopPropagation()}
     >
@@ -169,7 +176,7 @@ function PortCell({ p }: { p: ProjectView }) {
 
 export function GroupHeaderRow({ project: p, childCount, collapsed, onSelect }: { project: ProjectView; childCount: number; collapsed: boolean; onSelect: (id: string) => void }) {
   return (
-    <div role="row" aria-label={`${p.name} monorepo`} className="flex h-[30px] items-center gap-2 overflow-hidden border-b border-line bg-sunken px-3 text-[12px] whitespace-nowrap" onMouseDown={() => onSelect(p.id)}>
+    <GroupHeaderShell p={p} onSelect={onSelect}>
       <button
         className="-ml-1 flex h-4 w-4 shrink-0 items-center justify-center text-faint hover:text-fg"
         onClick={() => toggleCollapsed(p.id)}
@@ -185,7 +192,32 @@ export function GroupHeaderRow({ project: p, childCount, collapsed, onSelect }: 
         monorepo · {childCount} app{childCount === 1 ? "" : "s"}
       </span>
       <span className="min-w-0 truncate text-faint">{tildify(p.path)}</span>
+    </GroupHeaderShell>
+  );
+}
+
+function GroupHeaderShell({ p, onSelect, children }: { p: ProjectView; onSelect: (id: string) => void; children: ReactNode }) {
+  const drop = useRowDrop(p.id);
+  return (
+    <div
+      role="row"
+      aria-label={`${p.name} monorepo`}
+      data-row-id={p.id}
+      {...projectDragProps(p.id)}
+      {...drop.props}
+      className={`flex h-[30px] items-center gap-2 overflow-hidden border-b border-line px-3 text-[12px] whitespace-nowrap ${drop.over ? "bg-accent-soft" : "bg-sunken"}`}
+      onMouseDown={() => onSelect(p.id)}
+    >
+      {children}
     </div>
+  );
+}
+
+/** Dropping a project on any row moves it into that row's folder. */
+function useRowDrop(rowId: string) {
+  return useProjectDrop(
+    (id) => void dropOnFolder(id, folderOfRow(rowId)),
+    (id) => dropMoves(id, folderOfRow(rowId)),
   );
 }
 
@@ -194,11 +226,18 @@ export function FolderHeaderRow({ name, ids, running, collapsed }: { name: strin
   const key = folderKey(name);
   const label = name ?? "Other projects";
   const stopped = ids.length - running;
+  const drop = useProjectDrop(
+    (id) => void dropOnFolder(id, name),
+    (id) => dropMoves(id, name),
+  );
   return (
     <div
       role="row"
       aria-label={`${label} folder`}
-      className="group flex h-[34px] items-center gap-2 overflow-hidden border-b border-line bg-sunken px-3 text-[12px] whitespace-nowrap"
+      {...drop.props}
+      className={`group flex h-[34px] items-center gap-2 overflow-hidden border-b px-3 text-[12px] whitespace-nowrap transition-colors ${
+        drop.over ? "border-accent bg-accent-soft" : "border-line bg-sunken"
+      }`}
     >
       <button
         className="-ml-1 flex min-w-0 items-center gap-2 text-left hover:text-fg"
@@ -216,6 +255,7 @@ export function FolderHeaderRow({ name, ids, running, collapsed }: { name: strin
         {ids.length} project{ids.length === 1 ? "" : "s"}
         {running > 0 && <span className="text-ok"> · {running} running</span>}
       </span>
+      {drop.over && <span className="shrink-0 text-accent">{name ? `Move to ${name}` : "Take out of its folder"}</span>}
       <div className="ml-auto flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {stopped > 0 && (
           <Button size="sm" variant="ghost" onClick={() => void startMany(ids)} title={`Start everything in ${label}`}>

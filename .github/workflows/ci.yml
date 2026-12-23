@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
   # release.yml runs this same workflow before building release artifacts.
   workflow_call:
+    inputs:
+      skip-macos:
+        description: Run only the Linux jobs (macOS runners are sometimes never assigned).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,12 +27,10 @@ jobs:
       fail-fast: false
       # Both Node versions on Linux; one on macOS. macOS runners are scarce on free
       # accounts and queued macOS jobs were being cancelled before they got a machine.
+      # macos-latest (macOS 26) jobs often waited 15 minutes for a runner and were cancelled.
+      # A release skips macOS (skip-macos) so a missing runner can't hold it up.
       matrix:
-        include:
-          - { os: ubuntu-latest, node: 22 }
-          - { os: ubuntu-latest, node: 24 }
-          # macos-latest (macOS 26) jobs often waited 15 minutes for a runner and were cancelled.
-          - { os: macos-15, node: 24 }
+        include: ${{ fromJSON(inputs.skip-macos && '[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24}]' || '[{"os":"ubuntu-latest","node":22},{"os":"ubuntu-latest","node":24},{"os":"macos-15","node":24}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
