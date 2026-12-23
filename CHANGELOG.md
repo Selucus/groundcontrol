@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-23
+
 ### Added
 - If a project asks for a Node version (`.nvmrc`, `.node-version`) that nvm or fnm hasn't installed, Ground Control shows "needs Node 22" instead of retrying a start that can't work. The Install button, `gctl install` and `gctl start --install` install that version first, then any missing dependencies.
 - A clear message when a project crashes because macOS couldn't run files iCloud had offloaded ("Resource deadlock avoided"). This happens to projects in ~/Documents or ~/Desktop when Optimize Mac Storage is on. Node's form of the error ("Unknown system error -11") is recognised too.
@@ -88,7 +90,8 @@ First public release.
 **Security**
 - Core listens on `127.0.0.1` only and requires a bearer token for every API call. Foreign `Host` headers (DNS rebinding) and cross-origin mutating requests (CSRF) are rejected. Caddy refuses non-loopback clients. Custom commands and `env` changes need explicit confirmation. See [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Selucus/groundcontrol/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Selucus/groundcontrol/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Selucus/groundcontrol/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Selucus/groundcontrol/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Selucus/groundcontrol/releases/tag/v0.1.0
