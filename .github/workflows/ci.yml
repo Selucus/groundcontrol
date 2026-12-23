@@ -26,7 +26,8 @@ jobs:
         include:
           - { os: ubuntu-latest, node: 22 }
           - { os: ubuntu-latest, node: 24 }
-          - { os: macos-latest, node: 24 }
+          # macos-latest (macOS 26) jobs often waited 15 minutes for a runner and were cancelled.
+          - { os: macos-15, node: 24 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
