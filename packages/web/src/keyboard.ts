@@ -49,7 +49,7 @@ export function useKeyboard(): void {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      if (s.paletteOpen || s.confirm || s.conflict) return;
+      if (s.paletteOpen || s.confirm || s.conflict || s.newFolder) return;
       if (e.key === "?") {
         e.preventDefault();
         useStore.setState({ shortcutsOpen: !s.shortcutsOpen });

@@ -124,7 +124,7 @@ Ground Control looks for projects in `settings.scanRoots` (by default the folder
 
 ### Organising
 
-- **Folders:** a project's `⋯` menu → **Move to folder** (or `gctl folder <name> <ids…>`). Each folder is a collapsible section with **Start all** / **Stop all**; deleting a folder only unfiles its projects. Monorepo apps follow their root.
+- **Folders:** **New folder** in the toolbar (or the command palette) names a folder and picks its projects. Drag a project onto a folder, or onto any project in it, to move it there; drop it on **Other projects** to unfile it, or on the box that appears at the bottom while dragging to start a new folder. The `⋯` menu → **Move to folder** and `gctl folder <name> <ids…>` work too. Each folder is a collapsible section with **Start all** / **Stop all**; deleting a folder only unfiles its projects. Monorepo apps follow their root.
 - **Pin to top**, and **Notes** in the settings panel (shown as an icon on the row and in `gctl info`).
 - Sort by any column; the dashboard remembers it. Views have URLs (`#/ports`, `#/events`, …).
 - **Open terminal** (`t`, `gctl term`) opens your terminal app in the project (`settings.terminal`, auto-detected). `gctl cd <id>` prints the path: `gcd() { cd "$(gctl cd "$1")"; }`.

@@ -10,6 +10,7 @@ import {
   isActive,
   openInEditor,
   openLogs,
+  openNewFolder,
   openSettings,
   openTerminal,
   openUrl,
@@ -32,6 +33,7 @@ import {
   IconCopy,
   IconDownload,
   IconExternal,
+  IconFolderPlus,
   IconKeyboard,
   IconLayers,
   IconLogs,
@@ -127,6 +129,7 @@ function Palette() {
     go("profiles", "Go to Profiles");
     go("insights", "Go to Insights");
     go("events", "Go to Events");
+    cmds.push({ id: "new-folder", title: "New folder…", keywords: "folder organise organize group move", section: "Actions", icon: <IconFolderPlus size={12} />, run: () => openNewFolder() });
     cmds.push({ id: "rescan", title: "Rescan projects", keywords: "scan discover refresh", section: "Actions", icon: <IconRefresh size={12} />, run: () => void rescan() });
     cmds.push({ id: "stop-idle", title: "Stop all idle", keywords: "idle sleep", section: "Actions", tier: "bulk", icon: <IconStop size={11} />, run: () => void stopIdle() });
     cmds.push({ id: "restart-all", title: "Restart all running", keywords: "restart running reload", section: "Actions", tier: "bulk", icon: <IconRestart size={12} />, run: () => void restartAllRunning() });

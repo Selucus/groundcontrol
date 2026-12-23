@@ -360,6 +360,38 @@ export function existingFolders(): string[] {
   return [...set].sort((a, b) => a.localeCompare(b));
 }
 
+/** Open the "New folder" dialog, with these projects ticked. */
+export function openNewFolder(ids: string[] = []): void {
+  useStore.setState({ newFolder: { ids } });
+}
+
+/** Drop a project on a folder (null: "Other projects"). Monorepo apps move with their root. */
+export async function dropOnFolder(id: string, folder: string | null): Promise<void> {
+  const root = topLevelId(id);
+  if (!root || !dropMoves(id, folder)) return;
+  await moveToFolder([root], folder);
+}
+
+/** Would dropping `dragged` on a row in `folder` (null: unfiled) move it? */
+export function dropMoves(dragged: string, folder: string | null): boolean {
+  const root = topLevelId(dragged);
+  return !!root && (get().projects[root]?.folder ?? null) !== folder;
+}
+
+/** The folder a row is shown in: its top-level project's. */
+export function folderOfRow(id: string): string | null {
+  const root = topLevelId(id);
+  return (root && get().projects[root]?.folder) || null;
+}
+
+/** The top-level project a row belongs to (folders hold top-level projects only). */
+export function topLevelId(id: string): string | null {
+  const projects = get().projects;
+  let p = projects[id];
+  while (p?.parentId && projects[p.parentId]) p = projects[p.parentId];
+  return p?.id ?? null;
+}
+
 /** Ask for a folder name, then file the projects there. */
 export async function moveToNewFolder(ids: string[]): Promise<void> {
   const folder = await askText({

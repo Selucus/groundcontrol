@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { groupAction, stopIdle } from "../actions";
+import { groupAction, moveToNewFolder, openNewFolder, stopIdle } from "../actions";
 import { buildRows, groupsOf, inMainList, matchesFilter } from "../lib/rows";
 import { displayStatus, setSort, useStore, type Filter, type SortKey, type SortState } from "../store";
 import { commonPort } from "../lib/format";
 import { FolderHeaderRow, GRID, GroupHeaderRow, ProjectRow, WIDE_ONLY } from "../components/ProjectRow";
-import { IconSearch } from "../components/Icons";
+import { IconFolderPlus, IconSearch } from "../components/Icons";
+import { useProjectDrop } from "../lib/dnd";
 import { Button, MenuItem, Popover, Spinner, useNow } from "../components/ui";
 import { Onboarding } from "./Onboarding";
 
@@ -18,7 +19,7 @@ const BASE_FILTERS: { key: Filter; label: string }[] = [
 ];
 
 export function ProjectsView() {
-  const { projects, filter, search, collapsed, selectedId, history, pending, loaded, sort } = useStore(
+  const { projects, filter, search, collapsed, selectedId, history, pending, loaded, sort, dragging } = useStore(
     useShallow((s) => ({
       projects: s.projects,
       filter: s.filter,
@@ -29,6 +30,7 @@ export function ProjectsView() {
       pending: s.pending,
       loaded: s.loaded,
       sort: s.sort,
+      dragging: s.dragging,
     })),
   );
   const now = useNow(10_000);
@@ -81,6 +83,9 @@ export function ProjectsView() {
           </Chip>
         ))}
         <div className="ml-auto flex items-center gap-1.5">
+          <Button size="sm" variant="ghost" onClick={() => openNewFolder()} title="Group projects into a folder. You can also drag a project onto a folder.">
+            <IconFolderPlus size={12} /> New folder
+          </Button>
           {filter === "idle" && (counts.idle ?? 0) > 0 && (
             <Button size="sm" onClick={() => void stopIdle()}>
               Stop all idle
@@ -185,6 +190,7 @@ export function ProjectsView() {
       </div>
         </>
       )}
+      {dragging && <NewFolderDropZone />}
     </div>
   );
 }
@@ -244,6 +250,23 @@ function LoadingRows() {
       <div className="flex items-center justify-center gap-2 py-4 text-[12px] text-faint">
         <Spinner /> Loading projects…
       </div>
+    </div>
+  );
+}
+
+/** Shown while a project is dragged: drop here to put it in a new folder. */
+function NewFolderDropZone() {
+  const { over, props } = useProjectDrop((id) => void moveToNewFolder([id]));
+  return (
+    // Floats over the page so starting a drag never shifts the rows under the pointer.
+    <div
+      {...props}
+      aria-label="Drop here to create a new folder"
+      className={`pop-in fixed bottom-6 left-1/2 z-40 flex h-14 w-[320px] max-w-[calc(100vw-32px)] -translate-x-1/2 items-center justify-center gap-2 rounded-xl border-2 border-dashed text-[13px] font-medium shadow-pop transition-colors ${
+        over ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface text-muted"
+      }`}
+    >
+      <IconFolderPlus size={15} /> Drop here to create a new folder
     </div>
   );
 }

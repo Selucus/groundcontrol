@@ -8,6 +8,7 @@ import { useApplyTheme } from "./theme";
 import { CommandPalette } from "./components/CommandPalette";
 import { ConfirmDialog, ConflictDialog } from "./components/Dialogs";
 import { Header } from "./components/Header";
+import { NewFolderDialog } from "./components/NewFolderDialog";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { OfflineBanner, Toasts } from "./components/Toasts";
 import { TrustBanner } from "./components/TrustBanner";
@@ -58,6 +59,7 @@ export function App() {
       <CommandPalette />
       <ConflictDialog />
       <ConfirmDialog />
+      <NewFolderDialog />
       <ShortcutsOverlay />
       <Toasts />
     </div>
