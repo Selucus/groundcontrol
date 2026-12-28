@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ground Control: run every local project at https://name.localhost</title>
+<meta name="description" content="Ground Control runs your local dev servers in the background, gives each a stable port and an https://name.localhost URL, and lets AI agents start them too. Free and open source.">
+<link rel="canonical" href="https://selucus.github.io/groundcontrol/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ground Control">
+<meta property="og:description" content="Every local project at https://name.localhost, running in the background, and your AI agent can run them too.">
+<meta property="og:url" content="https://selucus.github.io/groundcontrol/">
+<meta property="og:image" content="https://selucus.github.io/groundcontrol/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="media/hero.jpg">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Ground Control","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://selucus.github.io/groundcontrol/","downloadUrl":"https://www.npmjs.com/package/@selucus/groundcontrol","codeRepository":"https://github.com/Selucus/groundcontrol"}
+</script>
+</head>
+<body>
+<header class="nav"><div class="nav-inner">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="24" height="24">Ground Control</a>
+  <a class="secondary" href="#demos">Demos</a>
+  <a class="secondary" href="#questions">Questions</a>
+  <a href="https://github.com/Selucus/groundcontrol#readme">Docs</a>
+  <a href="https://github.com/Selucus/groundcontrol">GitHub</a>
+</div></header>
+
+<section class="film" aria-label="Product demo">
+  <img class="poster" src="media/hero.jpg" alt="">
+  <video autoplay muted loop playsinline preload="auto" poster="media/hero.jpg" aria-hidden="true">
+    <source src="media/hero.mp4" type="video/mp4">
+  </video>
+  <div class="film-inner">
+    <h1 class="rise">Every local project, one click from running</h1>
+    <p class="sub rise d1">Ground Control finds your projects, gives each one a stable port and a real URL like <span class="url">https://blog.localhost</span>, and keeps them running in the background. Your AI agent can start them too.</p>
+    <div class="actions rise d2">
+      <a class="btn" href="#install">Install for free</a>
+      <button class="ghost" type="button" data-play="media/tour.mp4" data-title="Ground Control in 30 seconds">Watch the 30-second tour</button>
+    </div>
+  </div>
+</section>
+
+<main class="container">
+  <section class="get" id="what">
+    <div class="get-head">
+      <h2>No more “which one was on 3000?”</h2>
+      <p class="muted">Point it at the folder where your projects live. Everything with a dev script turns up, ready to start.</p>
+    </div>
+    <ul class="benefits">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg>
+        <div><h3>A real URL for every project</h3>
+        <p>Each project keeps its own port and gets <span class="url">https://name.localhost</span> with a trusted certificate. Bookmarks and OAuth callbacks stop breaking.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg>
+        <div><h3>Runs without a terminal tab</h3>
+        <p>Dev servers run in the background, survive closing the terminal and come back after a restart. Stopping one frees its port for real.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <div><h3>See everything at once</h3>
+        <p>Status, ports, memory, CPU, logs and idle time for every project, in a dashboard, a menu-bar app and a CLI.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M3 12h4M17 12h4"/><circle cx="12" cy="12" r="2.5"/></svg>
+        <div><h3>Idle projects stop themselves</h3>
+        <p>Projects you haven't touched in a while can shut down. Visit the URL and it starts again; the page reloads once it's ready.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>
+        <div><h3>Your AI agent can run them</h3>
+        <p>Claude Code, Cursor or Codex start a project with one call and get back a working URL, or the crash logs and what's wrong.</p></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <div><h3>Nothing leaves your machine</h3>
+        <p>No account and no telemetry. Free and MIT licensed, for macOS and Linux.</p></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="demos" id="demos" aria-label="Demos">
+    <div class="demo split">
+      <div>
+        <h2>Sort projects into folders</h2>
+        <p class="muted">Make a folder and pick what goes in it, or drag a project onto any folder. Each folder can start or stop everything in it at once.</p>
+      </div>
+      <figure class="clip">
+        <video muted loop playsinline preload="none" poster="media/folders.jpg" data-autoplay aria-label="Creating a Client work folder, then dragging the docs project into it">
+          <source src="media/folders.mp4" type="video/mp4">
+        </video>
+      </figure>
+    </div>
+    <div class="demo split">
+      <div>
+        <h2>Do anything from the keyboard</h2>
+        <p class="muted">Press <kbd>⌘</kbd> <kbd>K</kbd>, type “start docs” or “logs api”, and press Enter. Shortcuts cover the rest: <kbd>s</kbd> starts or stops, <kbd>o</kbd> opens, <kbd>l</kbd> shows logs.</p>
+      </div>
+      <figure class="clip">
+        <video muted loop playsinline preload="none" poster="media/palette.jpg" data-autoplay aria-label="Starting the docs project and opening the api logs from the command palette">
+          <source src="media/palette.mp4" type="video/mp4">
+        </video>
+      </figure>
+    </div>
+    <div class="demo split">
+      <div>
+        <h2>Let your agent do the starting</h2>
+        <p class="muted">Add the MCP server and your agent can find the project for the folder it's in, start it, check it answers, and read its logs when something breaks.</p>
+        <div class="cmd"><code>claude mcp add groundcontrol -- groundcontrol-mcp</code><button type="button" class="copy" aria-label="Copy command">Copy</button></div>
+      </div>
+      <figure class="clip still">
+        <img src="media/mcp.png" alt="Claude Code starting a project through Ground Control's MCP server and getting back its URL" loading="lazy" width="2360" height="1916">
+      </figure>
+    </div>
+  </section>
+
+  <section class="install split" id="install">
+    <div>
+      <h2>Set up in about a minute</h2>
+      <p class="muted">Needs macOS or Linux and Node 22 or newer. Setup is safe to run again: it fixes whatever is missing.</p>
+    </div>
+    <ol class="steps">
+      <li><div><strong>Install it</strong>
+        <div class="cmd"><code>npm i -g @selucus/groundcontrol</code><button type="button" class="copy" aria-label="Copy command">Copy</button></div>
+        <p class="alt">Or with Homebrew: <code>brew install selucus/tap/groundcontrol</code></p></div></li>
+      <li><div><strong>Run setup</strong>
+        <div class="cmd"><code>gctl setup</code><button type="button" class="copy" aria-label="Copy command">Copy</button></div>
+        <p class="alt">It picks the folders to scan, starts at login and trusts its local certificate. No sudo.</p></div></li>
+      <li><div><strong>Open the dashboard</strong>
+        <p class="alt">Go to <span class="url">https://groundcontrol.localhost</span> and tick the projects you want.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="split" id="questions">
+    <div><h2>Questions</h2></div>
+    <div class="faq">
+      <details><summary>Is it free?</summary><p>Yes. Ground Control is open source under the MIT licence, with no paid tier and no account.</p></details>
+      <details><summary>Does anything leave my machine?</summary><p>No. There's no telemetry. The dashboard, the proxy and your projects all run locally.</p></details>
+      <details><summary>Which projects does it find?</summary><p>Any <code>package.json</code> with a dev, start or serve script, including monorepo apps, plus Python web apps such as FastAPI, Flask, Django and Streamlit. You can add anything else with a custom command.</p></details>
+      <details><summary>Does it work with Vite, Next.js and the rest?</summary><p>Yes. Vite, Next, Astro, Nuxt, SvelteKit and Remix get the right port flag automatically; anything else gets a <code>PORT</code> variable.</p></details>
+      <details><summary>Does it need sudo?</summary><p>No. It runs as a login service under your user. On macOS, trusting the local HTTPS certificate asks for your password once.</p></details>
+      <details><summary>Windows?</summary><p>Not yet. Ground Control supports macOS and Linux.</p></details>
+      <details><summary>Which AI agents work with it?</summary><p>Anything that speaks MCP, including Claude Code, Cursor and Codex. Run <code>gctl mcp-config</code> for the settings to paste in.</p></details>
+    </div>
+  </section>
+
+  <section class="close">
+    <h2>Give every project a real address</h2>
+    <p class="muted">Install it, run setup, and your projects are a click away.</p>
+    <a class="btn" href="#install">Install for free</a>
+  </section>
+</main>
+
+<footer><div class="container">
+  <span>Ground Control is MIT licensed.</span>
+  <span class="foot-links"><a href="https://github.com/Selucus/groundcontrol">GitHub</a> <a href="https://www.npmjs.com/package/@selucus/groundcontrol">npm</a> <a href="https://github.com/Selucus/groundcontrol/blob/main/CHANGELOG.md">Changelog</a> <a href="https://glama.ai/mcp/servers/Selucus/groundcontrol">Glama</a></span>
+</div></footer>
+
+<dialog class="player" aria-label="Video">
+  <form method="dialog"><button class="close-x" aria-label="Close video">Close</button></form>
+  <video controls playsinline></video>
+</dialog>
+
+<script>
+// Copy buttons
+document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", async () => {
+  const text = b.previousElementSibling.textContent;
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+  setTimeout(() => (b.textContent = "Copy"), 1600);
+}));
+// Demo clips play while on screen; with reduced motion they get controls instead.
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clips = document.querySelectorAll("video[data-autoplay]");
+if (still) {
+  clips.forEach((v) => { v.controls = true; });
+  const hero = document.querySelector(".film video"); hero.pause(); hero.removeAttribute("autoplay");
+} else {
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.preload = "auto"; e.target.play().catch(() => {}); } else e.target.pause();
+  }), { threshold: 0.4 });
+  clips.forEach((v) => io.observe(v));
+}
+// Full tour in a player with controls
+const dlg = document.querySelector(".player"), pv = dlg.querySelector("video");
+document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", () => {
+  pv.src = b.dataset.play; dlg.showModal(); pv.currentTime = 0; pv.play().catch(() => {});
+}));
+dlg.addEventListener("close", () => pv.pause());
+dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+</script>
+</body>
+</html>
