@@ -179,19 +179,10 @@ if (still) {
   clips.forEach((v) => { v.controls = true; });
   const hero = document.querySelector(".film video"); hero.pause(); hero.removeAttribute("autoplay");
 } else {
-  // Download each clip in full in the background, just after the page
-  // appears (sooner if it's about to scroll into view), and play it from
-  // memory. Chrome's own video loader fetches range requests at playback
-  // pace, which left clips on their poster for seconds. (Don't wait for the
-  // window load event either: it waits for the hero video.)
-  const warm = (v) => {
-    if (v.dataset.warm) return;
-    v.dataset.warm = "1";
-    const src = v.querySelector("source").src;
-    fetch(src).then((r) => { if (!r.ok) throw r; return r.blob(); })
-      .then((blob) => { v.src = URL.createObjectURL(blob); })
-      .catch(() => { v.preload = "auto"; });
-  };
+  // Start streaming every clip just after the page appears (sooner if one is
+  // about to scroll into view), so it can play the moment it's on screen.
+  // Don't wait for the window load event: it waits for the hero video.
+  const warm = (v) => { if (v.preload !== "auto") v.preload = "auto"; };
   setTimeout(() => clips.forEach(warm), 300);
   const near = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && warm(e.target)), { rootMargin: "150% 0px" });
   // Play as soon as part of a clip is visible; if it's still buffering, play when it can.
