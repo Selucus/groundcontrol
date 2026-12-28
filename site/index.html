@@ -179,10 +179,19 @@ if (still) {
   clips.forEach((v) => { v.controls = true; });
   const hero = document.querySelector(".film video"); hero.pause(); hero.removeAttribute("autoplay");
 } else {
+  // Fetch every clip in the background once the page has loaded, and start
+  // fetching any clip early if it's about to scroll into view first.
+  const warm = (v) => { if (v.preload !== "auto") { v.preload = "auto"; v.load(); } };
+  addEventListener("load", () => clips.forEach(warm));
+  const near = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && warm(e.target)), { rootMargin: "100% 0px" });
+  // Play as soon as part of a clip is visible; if it's still buffering, play when it can.
+  const seen = new Set();
+  const play = (v) => { if (seen.has(v)) v.play().catch(() => {}); };
   const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { e.target.preload = "auto"; e.target.play().catch(() => {}); } else e.target.pause();
-  }), { threshold: 0.4 });
-  clips.forEach((v) => io.observe(v));
+    if (e.isIntersecting) { seen.add(e.target); warm(e.target); play(e.target); }
+    else { seen.delete(e.target); e.target.pause(); }
+  }), { threshold: 0.15 });
+  clips.forEach((v) => { near.observe(v); io.observe(v); v.addEventListener("canplay", () => play(v)); });
 }
 // Full tour in a player with controls
 const dlg = document.querySelector(".player"), pv = dlg.querySelector("video");
