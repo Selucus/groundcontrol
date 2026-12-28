@@ -130,6 +130,8 @@ footer .container { display: flex; justify-content: space-between; gap: 16px; fl
 footer a { color: var(--muted); text-decoration: none; }
 footer a:hover { color: var(--text); }
 .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.foot-listed a { color: var(--muted); }
+.foot-listed a + a::before { content: ", "; color: var(--faint); }
 
 /* Video player */
 .player { width: min(1100px, 94vw); padding: 0; border: 0; border-radius: 14px; background: #000; overflow: visible; }
